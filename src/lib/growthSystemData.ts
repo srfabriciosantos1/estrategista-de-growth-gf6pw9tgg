@@ -4,7 +4,7 @@
 // marcado como lacuna ("a confirmar") — nada é inventado.
 
 import { CompanyForm } from '@/hooks/useCompanyContext'
-import { DecisionRecord } from '@/types/growth'
+import { DecisionRecord, GrowthGap, DECISION_CLASSIFICATIONS } from '@/types/growth'
 
 // ---------------------------------------------------------------------------
 // 1. Dossiê Estratégico

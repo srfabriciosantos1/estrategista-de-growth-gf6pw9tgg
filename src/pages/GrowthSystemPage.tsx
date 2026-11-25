@@ -8,7 +8,6 @@ import {
   ScrollText,
   Target,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   buildIdentity,
@@ -18,8 +17,8 @@ import {
   GOAL_NOTE,
   PHASES,
 } from '@/lib/growthSystemData'
-import { listKnowledge, listDecisions, listGaps, updateGap } from '@/services/growthSystem'
-import type { GrowthGap } from '@/types/growth'
+import { listKnowledge, listDecisions, listGaps } from '@/services/growthSystem'
+import type { DecisionRecord, GrowthGap } from '@/types/growth'
 
 import DossierSection from '@/components/growth/DossierSection'
 import DecisionMatrixSection from '@/components/growth/DecisionMatrixSection'
@@ -41,7 +40,7 @@ const TABS = [
 
 export default function GrowthSystemPage() {
   const [gaps, setGaps] = useState<GrowthGap[]>([])
-  const [decisions, setDecisions] = useState(0)
+  const [decisions, setDecisions] = useState<DecisionRecord[]>([])
   const [knowledgeCount, setKnowledgeCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
@@ -51,7 +50,7 @@ export default function GrowthSystemPage() {
       .then(([g, d, k]) => {
         if (cancelled) return
         setGaps(g)
-        setDecisions(d.length)
+        setDecisions(d)
         setKnowledgeCount(k.length)
         setLoading(false)
       })
@@ -61,14 +60,18 @@ export default function GrowthSystemPage() {
     }
   }, [])
 
+  const reloadDecisions = () => {
+    listDecisions().then(setDecisions)
+  }
+
   return (
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold text-slate-100">Growth System</h1>
         <p className="text-sm text-slate-400">
           Reconstrução estratégica da Maestria Conjugal a partir do Projeto Maestria — transcrição
-          integral das conversas. {knowledgeCount} registros de conhecimento • {decisions} decisões
-          catalogadas • {gaps.filter((g) => !g.resolved).length} pendências abertas
+          integral das conversas. {knowledgeCount} registros de conhecimento • {decisions.length}{' '}
+          decisões catalogadas • {gaps.filter((g) => !g.resolved).length} pendências abertas
         </p>
       </header>
 
@@ -95,7 +98,7 @@ export default function GrowthSystemPage() {
           <DossierSection />
         </TabsContent>
         <TabsContent value="decisoes">
-          <DecisionMatrixSection decisions={decisions} onCountChange={setDecisions} />
+          <DecisionMatrixSection decisions={decisions} onCountChange={reloadDecisions} />
         </TabsContent>
         <TabsContent value="diagnostico">
           <DiagnosisSection />

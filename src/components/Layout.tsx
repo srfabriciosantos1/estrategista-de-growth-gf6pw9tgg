@@ -17,6 +17,7 @@ import {
   User,
   ShieldCheck,
   Building2,
+  GitBranch,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NotificationsMenu } from '@/components/NotificationsMenu'
@@ -29,6 +30,7 @@ export default function Layout() {
 
   const navItems = [
     { label: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
+    { label: 'Growth System', path: '/minha-empresa/growth-system', icon: GitBranch },
     { label: 'Estratégias', path: '/estrategias', icon: Layers },
     { label: 'Nova Estratégia', path: '/nova-estrategia', icon: PlusCircle },
     { label: 'Agenda de Posts', path: '/agenda', icon: CalendarDays },
