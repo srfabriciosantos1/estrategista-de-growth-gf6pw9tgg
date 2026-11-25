@@ -15,6 +15,7 @@ import PlansPage from './pages/PlansPage'
 import ChatPage from './pages/ChatPage'
 import ReportsPage from './pages/ReportsPage'
 import CompanyPage from './pages/CompanyPage'
+import GrowthSystemPage from './pages/GrowthSystemPage'
 import NotFound from './pages/NotFound'
 
 // Protected Route wrapper
@@ -96,6 +97,14 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <CompanyPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/minha-empresa/growth-system"
+              element={
+                <ProtectedRoute>
+                  <GrowthSystemPage />
                 </ProtectedRoute>
               }
             />
