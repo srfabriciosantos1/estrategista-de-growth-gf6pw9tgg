@@ -28,6 +28,9 @@ export default function ChatPage() {
   const [conversations, setConversations] = useState<
     Array<{ id: string; title?: string; updated: string }>
   >([])
+
+  // Garante que o valor carregado da API seja sempre um array antes de renderizar.
+  const conversationList = Array.isArray(conversations) ? conversations : []
   const [userStrategies, setUserStrategies] = useState<StrategyRecord[]>([])
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -61,8 +64,16 @@ export default function ChatPage() {
         },
       )
       if (res.ok) {
-        const convList = await res.json()
-        setConversations(convList || [])
+        const data = await res.json()
+        // A API deve devolver um array; envelopa/normaliza caso contrário.
+        const convList = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.conversations)
+            ? data.conversations
+            : Array.isArray(data?.items)
+              ? data.items
+              : []
+        setConversations(convList.filter((c: any) => c && typeof c.id === 'string'))
       }
     } catch (err) {
       console.error('Error loading chat meta:', err)
@@ -83,8 +94,18 @@ export default function ChatPage() {
       )
       if (res.ok) {
         const data = await res.json()
-        const rawMsgs = (data.messages || data) as AgentMessage[]
-        const filtered = displayableMessages(rawMsgs)
+        // Normaliza: a API devolve { messages: [...] }, mas aceita também array
+        // cru ou envelopado em items/conversations — nunca passa objeto direto.
+        const rawMsgs = (
+          Array.isArray(data)
+            ? data
+            : Array.isArray(data?.messages)
+              ? data.messages
+              : Array.isArray(data?.items)
+                ? data.items
+                : []
+        ) as AgentMessage[]
+        const filtered = displayableMessages(Array.isArray(rawMsgs) ? rawMsgs : [])
         setMessages(filtered)
       }
     } catch {
@@ -220,10 +241,10 @@ export default function ChatPage() {
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-2 py-1 block">
             Conversas Recentes
           </span>
-          {conversations.length === 0 ? (
+          {conversationList.length === 0 ? (
             <p className="text-xs text-slate-500 p-2">Nenhum histórico salvo ainda.</p>
           ) : (
-            conversations.map((c) => (
+            conversationList.map((c) => (
               <button
                 key={c.id}
                 onClick={() => loadConversationHistory(c.id)}

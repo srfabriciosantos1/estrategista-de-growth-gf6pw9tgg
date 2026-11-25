@@ -84,8 +84,13 @@ routerAdd(
       if (!userId) return e.json(401, { error: 'Autenticação necessária' })
 
       const limit = parseInt(e.requestInfo().query?.limit || '20', 10) || 20
-      const convs = $ai.agent('estrategista-growth').listConversations({ user_id: userId, limit })
-      return e.json(200, convs)
+      let convs = $ai.agent('estrategista-growth').listConversations({ user_id: userId, limit })
+      // listConversations pode devolver a lista envelopada num objeto
+      // (ex.: { conversations: [...] } ou { items: [...] }) — normaliza para array.
+      if (convs && !Array.isArray(convs)) {
+        convs = convs.conversations || convs.items || []
+      }
+      return e.json(200, Array.isArray(convs) ? convs : [])
     } catch (err) {
       return e.json(500, { error: err.message || 'Falha ao listar conversas' })
     }
@@ -107,7 +112,12 @@ routerAdd(
         conversation_id: conversationId,
         user_id: userId,
       })
-      return e.json(200, result)
+      // listMessages pode devolver a lista envelopada — normaliza para { messages: [...] }.
+      let msgs = result && result.messages !== undefined ? result.messages : result
+      if (msgs && !Array.isArray(msgs)) {
+        msgs = msgs.messages || msgs.items || []
+      }
+      return e.json(200, { messages: Array.isArray(msgs) ? msgs : [] })
     } catch (err) {
       if (err instanceof SkipAiAgentsError) {
         const status = err.status || 500
