@@ -2,19 +2,11 @@ import React, { useState, useEffect } from 'react'
 import {
   listMetrics,
   createMetric,
-  listSocialProfiles,
-  upsertSocialProfile,
   listNotifications,
   markNotificationAsRead,
 } from '@/services/growthExtras'
 import { listStrategies } from '@/services/strategies'
-import {
-  MetricRecord,
-  SocialProfileRecord,
-  NotificationRecord,
-  StrategyRecord,
-  SocialNetwork,
-} from '@/types/growth'
+import { MetricRecord, NotificationRecord, StrategyRecord, SocialNetwork } from '@/types/growth'
 import {
   BarChart3,
   TrendingUp,
@@ -23,13 +15,10 @@ import {
   Facebook,
   PlusCircle,
   Bell,
-  Layers,
-  ArrowUpRight,
-  Sparkles,
-  Link as LinkIcon,
-  CheckCircle2,
-  Calendar,
+  PlugZap,
 } from 'lucide-react'
+import { SocialConnectionRow } from '@/components/skip/SocialConnectionRow'
+import type { ConnectorStatus } from '@/lib/skipConnectors'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -54,10 +43,8 @@ import { toast } from 'sonner'
 
 export default function ReportsPage() {
   const [metrics, setMetrics] = useState<MetricRecord[]>([])
-  const [profiles, setProfiles] = useState<SocialProfileRecord[]>([])
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [strategies, setStrategies] = useState<StrategyRecord[]>([])
-  const [isLoading, setIsLoading] = useState(true)
 
   // New metric modal
   const [metricModalOpen, setMetricModalOpen] = useState(false)
@@ -69,30 +56,23 @@ export default function ReportsPage() {
   const [metricNotes, setMetricNotes] = useState('')
   const [isSavingMetric, setIsSavingMetric] = useState(false)
 
-  // Edit social profile modal
-  const [profileModalOpen, setProfileModalOpen] = useState(false)
-  const [editingNetwork, setEditingNetwork] = useState<SocialNetwork>('instagram')
-  const [profileUsername, setProfileUsername] = useState('')
-  const [profileUrl, setProfileUrl] = useState('')
-  const [isSavingProfile, setIsSavingProfile] = useState(false)
+  // Conexões de redes (app connectors): estado de cada toolkit do usuário.
+  const [connectorStates, setConnectorStates] = useState<Record<string, ConnectorStatus | null>>({
+    instagram: null,
+    facebook: null,
+    linkedin: null,
+  })
+  const setConnectorState = (toolkit: string, status: ConnectorStatus) =>
+    setConnectorStates((prev) => ({ ...prev, [toolkit]: status }))
 
   const loadAll = async () => {
-    setIsLoading(true)
     try {
-      const [m, p, n, s] = await Promise.all([
-        listMetrics(),
-        listSocialProfiles(),
-        listNotifications(),
-        listStrategies(),
-      ])
+      const [m, n, s] = await Promise.all([listMetrics(), listNotifications(), listStrategies()])
       setMetrics(m)
-      setProfiles(p)
       setNotifications(n)
       setStrategies(s)
     } catch {
       toast.error('Erro ao carregar relatórios.')
-    } finally {
-      setIsLoading(false)
     }
   }
 
@@ -119,29 +99,6 @@ export default function ReportsPage() {
       toast.error('Erro ao salvar métricas.')
     } finally {
       setIsSavingMetric(false)
-    }
-  }
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!profileUsername.trim()) {
-      toast.error('Informe o nome de usuário/perfil.')
-      return
-    }
-    setIsSavingProfile(true)
-    try {
-      await upsertSocialProfile({
-        network: editingNetwork,
-        username: profileUsername.trim(),
-        profile_url: profileUrl.trim(),
-      })
-      toast.success(`Perfil do ${editingNetwork.toUpperCase()} salvo!`)
-      setProfileModalOpen(false)
-      loadAll()
-    } catch {
-      toast.error('Erro ao atualizar perfil.')
-    } finally {
-      setIsSavingProfile(false)
     }
   }
 
@@ -242,51 +199,46 @@ export default function ReportsPage() {
         </Card>
       </div>
 
-      {/* Social Profiles Registry Section */}
+      {/* Conexões de Redes (app connectors — publicação automática) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <LinkIcon className="w-4 h-4 text-cyan-400" />
-            Perfis Oficiais de Redes Sociais do Expert
+            <PlugZap className="w-4 h-4 text-cyan-400" />
+            Conexões de Redes Sociais
           </h2>
           <span className="text-xs text-slate-500">Instagram • LinkedIn • Facebook</span>
         </div>
+        <p className="text-xs text-slate-400 leading-relaxed max-w-3xl">
+          Conecte suas contas para que as publicações agendadas sejam publicadas automaticamente na
+          data e hora marcadas. A publicação usa a SUA conta conectada: nada é postado por contas de
+          terceiros, e você pode desconectar quando quiser.
+        </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {(['instagram', 'linkedin', 'facebook'] as SocialNetwork[]).map((net) => {
-            const prof = profiles.find((p) => p.network === net)
-            return (
-              <Card key={net} className="bg-slate-900/70 border-slate-800">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                      {networkIcons[net]}
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-500">{net}</span>
-                      <p className="text-xs font-semibold text-white">
-                        {prof?.username || 'Não cadastrado'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setEditingNetwork(net)
-                      setProfileUsername(prof?.username || '')
-                      setProfileUrl(prof?.profile_url || '')
-                      setProfileModalOpen(true)
-                    }}
-                    className="border-slate-800 bg-slate-950 text-slate-300 hover:text-white text-xs h-7 px-2.5"
-                  >
-                    {prof ? 'Editar' : 'Conectar'}
-                  </Button>
-                </CardContent>
-              </Card>
-            )
-          })}
+          <SocialConnectionRow
+            toolkit="instagram"
+            name="Instagram"
+            hint="Publica na sua conta Business/Creator"
+            icon={<Instagram className="w-4 h-4 text-pink-400" />}
+            status={connectorStates.instagram ?? null}
+            onStatus={setConnectorState}
+          />
+          <SocialConnectionRow
+            toolkit="facebook"
+            name="Facebook"
+            hint="Publica nas suas Páginas gerenciadas"
+            icon={<Facebook className="w-4 h-4 text-indigo-400" />}
+            status={connectorStates.facebook ?? null}
+            onStatus={setConnectorState}
+          />
+          <SocialConnectionRow
+            toolkit="linkedin"
+            name="LinkedIn"
+            hint="Publica no seu perfil pessoal"
+            icon={<Linkedin className="w-4 h-4 text-blue-400" />}
+            status={connectorStates.linkedin ?? null}
+            onStatus={setConnectorState}
+          />
         </div>
       </div>
 
@@ -531,69 +483,6 @@ export default function ReportsPage() {
                 className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs"
               >
                 {isSavingMetric ? 'Salvando...' : 'Salvar Métricas'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal: Edit Social Profile */}
-      <Dialog open={profileModalOpen} onOpenChange={setProfileModalOpen}>
-        <DialogContent className="bg-slate-950 border-slate-800 text-slate-100 max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-white flex items-center gap-2 capitalize">
-              {networkIcons[editingNetwork]}
-              Perfil do {editingNetwork}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-400">
-              Cadastre o usuário e o link público do seu perfil para referência rápida.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveProfile} className="space-y-4 pt-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="p-user" className="text-xs text-slate-300">
-                Nome de Usuário / Identificador
-              </Label>
-              <Input
-                id="p-user"
-                value={profileUsername}
-                onChange={(e) => setProfileUsername(e.target.value)}
-                placeholder="Ex: @expert.oficial"
-                className="bg-slate-900 border-slate-800 text-xs"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="p-url" className="text-xs text-slate-300">
-                Link do Perfil (URL)
-              </Label>
-              <Input
-                id="p-url"
-                type="url"
-                value={profileUrl}
-                onChange={(e) => setProfileUrl(e.target.value)}
-                placeholder="https://..."
-                className="bg-slate-900 border-slate-800 text-xs"
-              />
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setProfileModalOpen(false)}
-                className="text-slate-400 hover:text-white text-xs"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSavingProfile}
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs"
-              >
-                {isSavingProfile ? 'Salvando...' : 'Salvar Perfil'}
               </Button>
             </DialogFooter>
           </form>

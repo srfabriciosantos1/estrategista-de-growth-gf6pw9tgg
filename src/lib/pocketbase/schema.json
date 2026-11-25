@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-25T21:03:47.719Z",
+  "generatedAt": "2026-11-25T21:28:47.270Z",
   "collections": [
     {
       "name": "users",
@@ -271,7 +271,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["agendada", "pronta", "publicada"]
+          "selectValues": ["agendada", "pronta", "publicada", "parcial"]
         },
         {
           "name": "image_url",
@@ -298,6 +298,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "publish_results",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -333,7 +339,7 @@
         {
           "name": "username",
           "type": "text",
-          "required": true,
+          "required": false,
           "system": false
         },
         {
@@ -355,9 +361,30 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "connector_toolkit",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "connected",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": ["CREATE INDEX idx_social_profiles_user ON social_profiles (user_id)"]
+      "indexes": [
+        "CREATE INDEX idx_social_profiles_user ON social_profiles (user_id)",
+        "CREATE INDEX `idx_social_profiles_user_net` ON `social_profiles` (user_id, network)"
+      ]
     },
     {
       "name": "metrics",

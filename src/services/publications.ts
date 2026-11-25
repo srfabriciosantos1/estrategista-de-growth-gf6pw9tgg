@@ -6,22 +6,32 @@ export async function listPublications(): Promise<PublicationRecord[]> {
     sort: 'scheduled_date',
   })
 
-  return records.map((r) => {
-    let networks: SocialNetwork[] = []
-    if (typeof r.networks === 'string') {
-      try {
-        networks = JSON.parse(r.networks)
-      } catch {
-        networks = [r.networks as SocialNetwork]
-      }
-    } else if (Array.isArray(r.networks)) {
-      networks = r.networks
+  return records.map(parsePublication)
+}
+
+function parsePublication(r: any): PublicationRecord {
+  let networks: SocialNetwork[] = []
+  if (typeof r.networks === 'string') {
+    try {
+      networks = JSON.parse(r.networks)
+    } catch {
+      networks = [r.networks as SocialNetwork]
     }
-    return {
-      ...r,
-      networks,
-    } as unknown as PublicationRecord
-  })
+  } else if (Array.isArray(r.networks)) {
+    networks = r.networks
+  }
+
+  let publishResults = null
+  if (r.publish_results) {
+    try {
+      publishResults =
+        typeof r.publish_results === 'string' ? JSON.parse(r.publish_results) : r.publish_results
+    } catch {
+      publishResults = null
+    }
+  }
+
+  return { ...r, networks, publish_results: publishResults } as unknown as PublicationRecord
 }
 
 export async function createPublication(data: {
@@ -34,34 +44,16 @@ export async function createPublication(data: {
   const userId = pb.authStore.model?.id
   if (!userId) throw new Error('Usuário não autenticado')
 
-  // Check if scheduled_date is in the past or immediately ready
-  const isPast = new Date(data.scheduled_date).getTime() <= Date.now()
-  const initialStatus = isPast ? 'pronta' : 'agendada'
-
   const record = await pb.collection('publications').create({
     user_id: userId,
     strategy_id: data.strategy_id || null,
     caption: data.caption,
     scheduled_date: data.scheduled_date,
     networks: JSON.stringify(data.networks),
-    status: initialStatus,
+    status: 'agendada',
     image_url: data.image_url || '',
-    notified: isPast,
+    notified: false,
   })
-
-  if (isPast) {
-    await pb
-      .collection('notifications')
-      .create({
-        user_id: userId,
-        title: 'Publicação pronta para publicar',
-        message: `O horário programado para o post "${data.caption.slice(0, 45)}..." chegou. Pronto para postar!`,
-        type: 'publication',
-        read: false,
-        link: '/agenda',
-      })
-      .catch(() => {})
-  }
 
   return record as unknown as PublicationRecord
 }
@@ -74,8 +66,11 @@ export async function updatePublication(
   if (data.networks) {
     payload.networks = JSON.stringify(data.networks)
   }
+  if (data.publish_results !== undefined) {
+    payload.publish_results = JSON.stringify(data.publish_results)
+  }
   const record = await pb.collection('publications').update(id, payload)
-  return record as unknown as PublicationRecord
+  return parsePublication(record)
 }
 
 export async function deletePublication(id: string): Promise<boolean> {
@@ -83,7 +78,8 @@ export async function deletePublication(id: string): Promise<boolean> {
   return true
 }
 
-// Sync check: promotes past 'agendada' to 'pronta' and generates notification
+// Fallback manual: verifica publicações vencidas no backend (agora o cron
+// autopublish faz o trabalho pesado em produção; isso cobre o clique manual).
 export async function syncPendingPublications(): Promise<number> {
   const token = pb.authStore.token
   if (!token) return 0

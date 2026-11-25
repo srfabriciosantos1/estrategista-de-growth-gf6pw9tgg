@@ -127,6 +127,8 @@ export default function SchedulePage() {
 
     setIsSubmitting(true)
     try {
+      // Após a publicação automática (cron), o status pode vir 'publicada',
+      // 'parcial' ou 'pronta' dependendo das redes conectadas.
       const created = await createPublication({
         caption: caption.trim(),
         scheduled_date: isoString,
@@ -135,12 +137,12 @@ export default function SchedulePage() {
       })
 
       if (created.status === 'pronta') {
-        toast.success(
-          "Publicação agendada! Como o horário já passou, o status foi definido como 'pronta para publicar' e notificado.",
+        toast.info(
+          "Publicação agendada, mas o horário já passou e nenhuma rede está conectada: o post ficou 'pronto para publicar' manualmente.",
         )
       } else {
         toast.success(
-          "Publicação agendada com sucesso! Na hora marcada o status mudará automaticamente para 'pronta para publicar'.",
+          'Publicação agendada! Na hora marcada ela será publicada automaticamente nas redes conectadas.',
         )
       }
 
@@ -196,8 +198,8 @@ export default function SchedulePage() {
             Agenda de Publicações
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Planeje suas postagens multicanal. Na hora marcada, o status muda automaticamente para
-            'pronta para publicar' com notificação.
+            Planeje suas postagens multicanal. Na hora marcada, elas são publicadas automaticamente
+            nas redes que você conectou em Relatórios → Conexões de Redes.
           </p>
         </div>
 
@@ -228,10 +230,12 @@ export default function SchedulePage() {
       <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-md flex items-start gap-3 text-xs text-slate-300">
         <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
         <div>
-          <strong className="text-white">Fluxo do Agendamento:</strong> O app prepara o texto e as
-          redes escolhidas. Na data/hora marcada, o sistema atualiza o status para{' '}
-          <span className="text-emerald-400 font-semibold">'pronta para publicar'</span> e emite uma
-          notificação com o link para você efetuar a postagem na rede social desejada.
+          <strong className="text-white">Fluxo do Agendamento:</strong> Na data/hora marcada, o app
+          publica automaticamente nas redes{' '}
+          <span className="text-cyan-300 font-semibold">conectadas</span> (Instagram, Facebook e
+          LinkedIn em Relatórios → Conexões de Redes) e notifica o resultado. Rede sem conexão: o
+          post fica <span className="text-emerald-400 font-semibold">'pronto para publicar'</span>{' '}
+          manualmente e você é avisado.
         </div>
       </div>
 
@@ -307,6 +311,31 @@ export default function SchedulePage() {
                       <p className="text-xs sm:text-sm text-slate-200 line-clamp-2 leading-relaxed">
                         {pub.caption}
                       </p>
+
+                      {pub.publish_results && Object.keys(pub.publish_results).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {Object.entries(pub.publish_results).map(([net, res]) => (
+                            <span
+                              key={net}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-medium ${
+                                res.status === 'publicada'
+                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                                  : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                              }`}
+                              title={res.error || (res.post_id ? `ID: ${res.post_id}` : '')}
+                            >
+                              {renderNetworkIcon(net as SocialNetwork)}
+                              {res.status === 'publicada'
+                                ? 'Publicada'
+                                : res.error
+                                  ? res.error.length > 40
+                                    ? `${res.error.slice(0, 40)}…`
+                                    : res.error
+                                  : 'Falhou'}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 

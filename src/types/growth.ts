@@ -54,6 +54,15 @@ export interface StageRecord {
 
 export type SocialNetwork = 'instagram' | 'facebook' | 'linkedin'
 
+export type PublicationStatus = 'agendada' | 'pronta' | 'publicada' | 'parcial'
+
+/** Resultado da publicação automática por rede (campo publish_results, JSON). */
+export interface PublishNetworkResult {
+  status: 'publicada' | 'falha'
+  post_id?: string
+  error?: string
+}
+
 export interface PublicationRecord {
   id: string
   user_id: string
@@ -61,9 +70,10 @@ export interface PublicationRecord {
   caption: string
   scheduled_date: string
   networks: SocialNetwork[]
-  status: 'agendada' | 'pronta' | 'publicada'
+  status: PublicationStatus
   image_url?: string
   notified?: boolean
+  publish_results?: Partial<Record<SocialNetwork, PublishNetworkResult>> | null
   created: string
   updated: string
 }
@@ -74,6 +84,9 @@ export interface SocialProfileRecord {
   network: SocialNetwork
   username: string
   profile_url: string
+  connector_toolkit?: string
+  external_id?: string
+  connected?: boolean
   created: string
   updated: string
 }

@@ -62,10 +62,17 @@ export function StatusPill({ status, size = 'sm', className }: StatusPillProps) 
     },
     publicada: {
       label: 'Publicada',
-      bg: 'bg-slate-500/10',
-      text: 'text-slate-400',
-      border: 'border-slate-500/30',
+      bg: 'bg-emerald-500/10',
+      text: 'text-emerald-400',
+      border: 'border-emerald-500/30',
       icon: <CheckCircle2 className="w-3 h-3" />,
+    },
+    parcial: {
+      label: 'Parcial',
+      bg: 'bg-amber-500/10',
+      text: 'text-amber-400',
+      border: 'border-amber-500/30',
+      icon: <AlertCircle className="w-3 h-3" />,
     },
     // Subscription statuses
     ativo: {

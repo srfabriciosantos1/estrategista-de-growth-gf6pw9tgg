@@ -196,10 +196,10 @@ export default function Index() {
           <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
             <CalendarDays className="w-5 h-5" />
           </div>
-          <h3 className="text-lg font-bold text-white">Agenda & Pronta para Publicar</h3>
+          <h3 className="text-lg font-bold text-white">Agenda com Publicação Automática</h3>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Agende seus posts com legenda e canais (Instagram, LinkedIn, Facebook). Na hora marcada,
-            o status muda automaticamente para 'pronta para publicar' com notificação.
+            Agende posts com legenda e canais (Instagram, LinkedIn, Facebook). Na hora marcada, eles
+            saem automaticamente nas redes que você conectou — com notificação do resultado.
           </p>
           <Link
             to="/agenda"
@@ -215,8 +215,8 @@ export default function Index() {
           </div>
           <h3 className="text-lg font-bold text-white">Relatórios & Redes Sociais</h3>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Gráficos comparativos de seguidores, alcance e engajamento por rede, além de controle
-            dos links de perfis oficiais do expert.
+            Gráficos comparativos de seguidores, alcance e engajamento por rede, além da conexão das
+            suas contas para publicação automática.
           </p>
           <Link
             to="/relatorios"
