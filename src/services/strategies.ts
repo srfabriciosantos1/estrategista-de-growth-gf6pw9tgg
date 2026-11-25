@@ -184,6 +184,9 @@ export async function createStrategy(data: {
   niche: string
   offer: string
   objective: string
+  company_arm?: string
+  company_product?: string
+  positioning_notes?: string
 }): Promise<StrategyRecord> {
   const userId = pb.authStore.model?.id
   if (!userId) throw new Error('Usuário não autenticado')

@@ -28,6 +28,8 @@ export interface StrategyRecord {
   current_stage: StageName
   status: 'em_andamento' | 'concluida' | 'pausada'
   progress: number
+  company_arm?: string
+  company_product?: string
   created: string
   updated: string
 }
