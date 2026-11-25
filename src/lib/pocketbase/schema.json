@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-25T22:49:47.819Z",
+  "generatedAt": "2026-11-25T23:14:00.274Z",
   "collections": [
     {
       "name": "users",
@@ -784,6 +784,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "quote",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_company_knowledge_user ON company_knowledge (user_id, theme)"]

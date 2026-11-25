@@ -42,6 +42,30 @@ export function buildIdentity(): DossierIdentity[] {
       content:
         'Síntese oficial não consolidada nesta carga (ver Lacunas e Pendências). Nenhum material público deve usar esses textos antes da confirmação do proprietário.',
     },
+    {
+      title: 'História real — números da operação',
+      status: 'confirmado',
+      content:
+        'Faturamento histórico: R$ 2.400,40. Produtos: Curso MAPA R$ 197 (3 vendas), Jornada Maestria Conjugal R$ 497 (3 casais), Mentoria Maestria Conjugal R$ 1.957 (0 vendas), Ebook A.R.M.A.S. R$ 19,90 (16 vendas), Desafio 33D R$ 49,90 (volume não confirmado). Baseline: Instagram 256, YouTube 199, TikTok 1.229, WhatsApp 20, e-mail 0. Capital: R$ 1.000 (contradição com trecho de R$ 0 — a confirmar). Capacidade: 20h/semana do expert.',
+    },
+    {
+      title: 'História real — calendário e oferta vigente',
+      status: 'confirmado',
+      content:
+        'Raio-X Conjugal: 10/12/2026 às 20h, com bônus (Desafio 33D; livro "As 5 Linguagens do Amor"; café da manhã Solar Garden em fev/2027 para os 4 primeiros inscritos; 1 Mentoria Diagnóstico por casal). Jornada começa em 21/12/2026, encontros às segundas às 20h. Preços de validação: Jornada R$ 997, Mentoria R$ 2.997; oferta de lançamento da Jornada R$ 1.497 (evolução 497 → 997 → 1.497 — preços anteriores marcados como DECISÃO SUBSTITUÍDA). Infra de vendas: YouTube + Hotmart.',
+    },
+    {
+      title: 'História real — cases com notas',
+      status: 'confirmado',
+      content:
+        'José e Elayne 8,5; Luiz Fernando e Rosângela 8; Tatiana 7/10. Uso em material público depende de autorização de uso de imagem (lacuna registrada).',
+    },
+    {
+      title: 'Meta de R$ 1 milhão por mês',
+      status: 'a_confirmar',
+      content:
+        'A meta aparece como faturamento bruto em um trecho e como lucro líquido em outro — contradição registrada. Tratada como CENÁRIO (conservador/moderado/agressivo) com premissas explícitas; NUNCA como previsão garantida.',
+    },
   ]
 }
 
@@ -61,11 +85,15 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Clareza do posicionamento',
     score: 4,
     evidence:
-      'Nicho, recorte, problema dominante e mecanismo de entrada definidos no ICP 1.1/Gate 1.2; versionamento indica disciplina de revisão.',
+      'Nicho, recorte, problema dominante e mecanismo de entrada definidos no ICP 1.1/Gate 1.2; transcrição do Projeto Maestria confirma o foco: braço Maestria Conjugal, casamentos cristãos.',
     bottlenecks: [
       {
-        text: 'Síntese oficial de missão/visão/promessa ainda não consolidada.',
+        text: 'Síntese oficial de missão/visão/promessa ainda não consolidada (lacuna registrada).',
         kind: 'comprovado',
+      },
+      {
+        text: 'Uso da sigla CBMDF aguarda parecer jurídico (lacuna na base).',
+        kind: 'risco_potencial',
       },
     ],
   },
@@ -73,14 +101,20 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Força da proposta de valor',
     score: 3,
     evidence:
-      'Método MAPA + metodologia SARAR como ativos nomeados; textos oficiais de promessa pendentes de confirmação.',
-    bottlenecks: [{ text: 'Promessa oficial de valor não consolidada.', kind: 'comprovado' }],
+      'Método MAPA + metodologia SARAR como ativos nomeados na transcrição; 3 cases com notas reais: José e Elayne 8,5; Luiz Fernando e Rosângela 8; Tatiana 7/10.',
+    bottlenecks: [
+      { text: 'Promessa oficial de valor não consolidada.', kind: 'comprovado' },
+      {
+        text: 'Cases sem autorização de uso de imagem — não publicáveis hoje.',
+        kind: 'comprovado',
+      },
+    ],
   },
   {
     name: 'Autoridade do expert',
     score: 3,
     evidence:
-      'Expert com atuação no nicho e conteúdo educacional; provas sociais e métricas de autoridade não quantificadas no app.',
+      'Expert com 20h/semana dedicadas (registro da transcrição) e conteúdo educacional em produção; provas de autoridade não catalogadas no app.',
     bottlenecks: [
       {
         text: 'Inventário de provas de autoridade (resultados, depoimentos) não realizado.',
@@ -92,9 +126,12 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Maturidade dos produtos',
     score: 3,
     evidence:
-      'Escada em 6 degraus mapeada (conteúdo gratuito → captura → entrada → Jornada → Mentoria → futuro).',
+      'Escada com produtos reais e preços registrados: Curso MAPA R$ 197 (3 vendas), Jornada R$ 497 (3 casais), Mentoria R$ 1.957 (0 vendas), Ebook A.R.M.A.S. R$ 19,90 (16 vendas), Desafio 33D R$ 49,90.',
     bottlenecks: [
-      { text: 'Preços e condições comerciais não confirmados.', kind: 'comprovado' },
+      {
+        text: 'Mentoria sem nenhuma venda — degrau superior não validado.',
+        kind: 'comprovado',
+      },
       { text: 'Degrau 6 (imersão/retiros) ainda plano futuro.', kind: 'risco_potencial' },
     ],
   },
@@ -102,11 +139,15 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Produto-mercado',
     score: 2,
     evidence:
-      'Sem registro estruturado de retenção/coorte no app; validação formal de PMF ainda não documentada.',
+      'Sinal misto no histórico real: Ebook A.R.M.A.S. com 16 vendas e Jornada com 3 casais indicam demanda existente; Mentoria com 0 vendas em 3 produtos, validação de PMF não documentada.',
     bottlenecks: [
       {
         text: 'Medição formal de PMF (retenção, NPS, coortes) inexistente hoje.',
         kind: 'comprovado',
+      },
+      {
+        text: 'Recompra/retenção dos 3 casais da Jornada desconhecida.',
+        kind: 'risco_potencial',
       },
     ],
   },
@@ -114,8 +155,16 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Geração de audiência',
     score: 2,
     evidence:
-      'Perfis de Instagram, Facebook, LinkedIn (conectados), TikTok, YouTube e X cadastrados; métricas por rede são lançadas manualmente.',
+      'Baseline real da transcrição: Instagram 256 seguidores, YouTube 199, TikTok 1.229, WhatsApp 20, e-mail 0 — TikTok é a maior audiência; e-mail zerado.',
     bottlenecks: [
+      {
+        text: 'Lista de e-mail com 0 contatos — canal de nutrição inexistente.',
+        kind: 'comprovado',
+      },
+      {
+        text: 'WhatsApp com apenas 20 contatos — base de relacionamento mínimo.',
+        kind: 'comprovado',
+      },
       {
         text: 'Crescimento de audiência sem estratégia dedicada por rede.',
         kind: 'risco_potencial',
@@ -126,41 +175,68 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Aquisição de leads',
     score: 2,
     evidence:
-      'Iscas digitais mapeadas ("MAPA dos conflitos conjugais", "Primeiros Passos…"); sem funil de captura instrumentado no app.',
-    bottlenecks: [{ text: 'Fluxo de captura → nutrição não instrumentado.', kind: 'comprovado' }],
+      'Iscas digitais mapeadas ("MAPA dos conflitos conjugais", "Primeiros Passos…"); lista de e-mail com 0 e WhatsApp com 20 confirmam que captura não está instrumentada.',
+    bottlenecks: [
+      {
+        text: 'Fluxo de captura → nutrição não instrumentado: e-mail 0 comprovado.',
+        kind: 'comprovado',
+      },
+      { text: 'Sem isca dedicada à captura de e-mail.', kind: 'risco_potencial' },
+    ],
   },
   {
     name: 'Eficiência do funil',
     score: 2,
-    evidence: 'Escada de 6 degraus definida; taxas de conversão entre degraus não medidas.',
-    bottlenecks: [{ text: 'Conversão etapa-a-etapa da escada não medida.', kind: 'comprovado' }],
+    evidence:
+      'Funil definido no plano (Raio-X Conjugal 10/12/2026 → inscrição → Jornada 21/12/2026); taxas de conversão entre degraus não medidas — nenhum número de passagem registrado.',
+    bottlenecks: [
+      {
+        text: 'Conversão etapa-a-etapa da escada não medida (não há registro de funil).',
+        kind: 'comprovado',
+      },
+      { text: 'Escala do Raio-X depende de audiência pequena (IG 256).', kind: 'risco_potencial' },
+    ],
   },
   {
     name: 'Conversão',
     score: 2,
-    evidence: 'Sem registro histórico de oferta/venda no app; taxas de fechamento desconhecidas.',
-    bottlenecks: [{ text: 'Processo comercial não documentado.', kind: 'comprovado' }],
+    evidence:
+      'Números reais de vendas por produto no histórico: MAPA 3, Jornada 3 casais, Mentoria 0, Ebook A.R.M.A.S. 16 — processo comercial existente, mas sem taxa de fechamento registrada.',
+    bottlenecks: [
+      { text: 'Mentoria com 0 vendas registradas — oferta nunca fechou.', kind: 'comprovado' },
+      { text: 'Processo comercial não documentado.', kind: 'comprovado' },
+    ],
   },
   {
     name: 'Experiência dos clientes',
     score: 3,
-    evidence: 'Jornada e Mentoria estruturados; sem pesquisa de satisfação instrumentada.',
+    evidence:
+      '3 cases com notas registradas na transcrição (José e Elayne 8,5; Luiz Fernando e Rosângela 8; Tatiana 7/10) — sinal positivo real; sem pesquisa de satisfação instrumentada.',
     bottlenecks: [
       { text: 'Pesquisa de experiência (CSAT/NPS) não instrumentada.', kind: 'risco_potencial' },
+      {
+        text: 'Notas dos cases não cobrem todos os alunos da Jornada.',
+        kind: 'risco_potencial',
+      },
     ],
   },
   {
     name: 'Retenção/indicação',
     score: 2,
-    evidence: 'Sem programa de indicação ou métrica de churn registrada.',
+    evidence: 'Sem programa de indicação ou métrica de churn registrada na transcrição ou no app.',
     bottlenecks: [{ text: 'Churn e indicação não medidos.', kind: 'comprovado' }],
   },
   {
     name: 'Estrutura operacional',
     score: 2,
     evidence:
-      'Operação enxuta concentrada no proprietário; automações limitadas à publicação de posts.',
+      'Operação enxuta: 20h/semana do expert (registro real); infra de vendas YouTube + Hotmart; formalização (contador, advogado, contrato social) registrada como lacuna na transcrição.',
     bottlenecks: [
+      { text: 'Contador e advogado ainda não contratados (lacuna da base).', kind: 'comprovado' },
+      {
+        text: 'Contrato social não formalizado (lacuna da base).',
+        kind: 'comprovado',
+      },
       { text: 'Funções e rotinas operacionais não formalizadas.', kind: 'risco_potencial' },
     ],
   },
@@ -168,7 +244,7 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Automação e tecnologia',
     score: 3,
     evidence:
-      'App de growth com agenda com autopublicação (IG/FB/LinkedIn), relatórios com GA, agente IA nativo.',
+      'App de growth com agenda com autopublicação (IG/FB/LinkedIn), relatórios com GA, agente IA nativo; infra de vendas YouTube + Hotmart definida na transcrição.',
     bottlenecks: [
       { text: 'TikTok/YouTube/X fora da automação (manual).', kind: 'comprovado' },
       { text: 'Sem CRM ou automação de nutrição de leads.', kind: 'risco_potencial' },
@@ -178,14 +254,24 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Saúde financeira',
     score: 2,
     evidence:
-      'Preços, custos e margens não registrados no app; cenários financeiros sem premissas fechadas.',
-    bottlenecks: [{ text: 'Sem P&L por produto; ticket médio desconhecido.', kind: 'comprovado' }],
+      'Faturamento histórico real: R$ 2.400,40; capital disponível contraditório (R$ 1.000 × R$ 0, pendência registrada); sem P&L por produto.',
+    bottlenecks: [
+      {
+        text: 'Capital disponível contraditório na transcrição (R$ 1.000 × R$ 0) — a confirmar.',
+        kind: 'comprovado',
+      },
+      { text: 'Sem P&L por produto; ticket médio desconhecido.', kind: 'comprovado' },
+      {
+        text: 'Meta de R$ 1 mi/mês contraditória (faturamento × lucro) — CENÁRIO, nunca previsão.',
+        kind: 'risco_potencial',
+      },
+    ],
   },
   {
     name: 'Dependência do expert',
     score: 2,
     evidence:
-      'Entrega, conteúdo e vendas concentram-se no proprietário; plano de sucessão não documentado.',
+      '20h/semana do expert concentram conteúdo, entrega e vendas (registro real da transcrição); sem delegação registrada.',
     bottlenecks: [{ text: 'Sem backup de entrega e vendas além do expert.', kind: 'comprovado' }],
   },
 ] as MaturityDimension[]
@@ -480,7 +566,7 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'Agressivo',
     premise:
-      'Cenário de referência para a meta de R$ 1 milhão mensais de lucro — CENÁRIO, não previsão.',
+      'Cenário de referência para a meta de R$ 1 milhão mensais — contradição faturamento × lucro pendente de confirmação; CENÁRIO, não previsão.',
     assumptions: [
       'Volume de clientes/mês: a definir em função do ticket',
       'Ticket médio: a definir (possível degrau premium — plano futuro)',
@@ -492,7 +578,7 @@ export const SCENARIOS: Scenario[] = [
 ]
 
 export const GOAL_NOTE =
-  'A meta de R$ 1 milhão mensais de lucro é um CENÁRIO de longo prazo, nunca uma previsão garantida. Todos os números de premissa estão "a definir" até que preços, custos e margens reais sejam confirmados — ver Lacunas e Pendências.'
+  'A meta de R$ 1 milhão mensais aparece na transcrição como FATURAMENTO BRUTO em um trecho e como LUCRO LÍQUIDO em outro — contradição registrada na Matriz e em Lacunas, pendente de confirmação do proprietário. Até lá, é tratada como CENÁRIO de longo prazo, nunca previsão garantida; todas as premissas seguem "a definir" até que preços, custos e margens reais sejam confirmados.'
 
 // ---------------------------------------------------------------------------
 // 5. Plano de Execução — 4 fases

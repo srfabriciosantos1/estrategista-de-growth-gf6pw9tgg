@@ -9,8 +9,8 @@ export default function DossierSection() {
       <section>
         <h2 className="text-lg font-semibold text-slate-100 mb-1">Identidade e propósito</h2>
         <p className="text-sm text-slate-400 mb-3">
-          Reconstruído a partir do histórico de conversas — itens marcados como "a confirmar" não
-          devem ser usados em material público.
+          Reconstruído a partir do histórico de conversas e da transcrição integral do Projeto
+          Maestria — itens marcados como "a confirmar" não devem ser usados em material público.
         </p>
         <div className="grid gap-3 md:grid-cols-2">
           {identity.map((item) => (
