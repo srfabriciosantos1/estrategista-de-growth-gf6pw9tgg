@@ -1,0 +1,503 @@
+import React, { useState, useEffect } from 'react'
+import {
+  listPublications,
+  createPublication,
+  updatePublication,
+  deletePublication,
+  syncPendingPublications,
+} from '@/services/publications'
+import { listStrategies } from '@/services/strategies'
+import { PublicationRecord, StrategyRecord, SocialNetwork } from '@/types/growth'
+import { StatusPill } from '@/components/StatusPill'
+import {
+  CalendarDays,
+  PlusCircle,
+  Clock,
+  Instagram,
+  Linkedin,
+  Facebook,
+  Trash2,
+  CheckCircle,
+  AlertCircle,
+  Sparkles,
+  RefreshCw,
+  Send,
+  Share2,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { toast } from 'sonner'
+
+export default function SchedulePage() {
+  const [publications, setPublications] = useState<PublicationRecord[]>([])
+  const [strategies, setStrategies] = useState<StrategyRecord[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSyncing, setIsSyncing] = useState(false)
+
+  // New publication modal
+  const [modalOpen, setModalOpen] = useState(false)
+  const [caption, setCaption] = useState('')
+  const [scheduledDate, setScheduledDate] = useState('')
+  const [scheduledTime, setScheduledTime] = useState('10:00')
+  const [selectedNetworks, setSelectedNetworks] = useState<SocialNetwork[]>([
+    'instagram',
+    'linkedin',
+  ])
+  const [selectedStrategyId, setSelectedStrategyId] = useState<string>('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const loadData = async () => {
+    setIsLoading(true)
+    try {
+      const [pubs, strats] = await Promise.all([listPublications(), listStrategies()])
+      setPublications(pubs)
+      setStrategies(strats)
+    } catch {
+      toast.error('Erro ao carregar publicações.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+    // Set default tomorrow date
+    const tom = new Date()
+    tom.setDate(tom.getDate() + 1)
+    setScheduledDate(tom.toISOString().split('T')[0])
+  }, [])
+
+  const handleSync = async () => {
+    setIsSyncing(true)
+    try {
+      const count = await syncPendingPublications()
+      if (count > 0) {
+        toast.success(
+          `${count} publicação(ões) agora com status 'pronta para publicar' e notificadas!`,
+        )
+      } else {
+        toast.info('Nenhuma publicação pendente para transição imediata.')
+      }
+      await loadData()
+    } catch {
+      toast.error('Erro ao verificar agenda.')
+    } finally {
+      setIsSyncing(false)
+    }
+  }
+
+  const toggleNetwork = (net: SocialNetwork) => {
+    if (selectedNetworks.includes(net)) {
+      if (selectedNetworks.length === 1) {
+        toast.error('Selecione pelo menos uma rede social.')
+        return
+      }
+      setSelectedNetworks(selectedNetworks.filter((n) => n !== net))
+    } else {
+      setSelectedNetworks([...selectedNetworks, net])
+    }
+  }
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!caption.trim() || !scheduledDate || !scheduledTime) {
+      toast.error('Preencha legenda, data e hora da publicação.')
+      return
+    }
+
+    const isoString = new Date(`${scheduledDate}T${scheduledTime}:00`).toISOString()
+
+    setIsSubmitting(true)
+    try {
+      const created = await createPublication({
+        caption: caption.trim(),
+        scheduled_date: isoString,
+        networks: selectedNetworks,
+        strategy_id: selectedStrategyId || undefined,
+      })
+
+      if (created.status === 'pronta') {
+        toast.success(
+          "Publicação agendada! Como o horário já passou, o status foi definido como 'pronta para publicar' e notificado.",
+        )
+      } else {
+        toast.success(
+          "Publicação agendada com sucesso! Na hora marcada o status mudará automaticamente para 'pronta para publicar'.",
+        )
+      }
+
+      setModalOpen(false)
+      setCaption('')
+      loadData()
+    } catch (err: any) {
+      toast.error(err.message || 'Erro ao agendar publicação.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleMarkAsPublished = async (pub: PublicationRecord) => {
+    try {
+      await updatePublication(pub.id, { status: 'publicada' })
+      toast.success('Publicação marcada como publicada na rede!')
+      loadData()
+    } catch {
+      toast.error('Erro ao atualizar status.')
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Deseja excluir esta publicação da agenda?')) return
+    try {
+      await deletePublication(id)
+      toast.success('Publicação removida.')
+      loadData()
+    } catch {
+      toast.error('Erro ao excluir publicação.')
+    }
+  }
+
+  const renderNetworkIcon = (net: SocialNetwork) => {
+    switch (net) {
+      case 'instagram':
+        return <Instagram className="w-3.5 h-3.5 text-pink-400" />
+      case 'linkedin':
+        return <Linkedin className="w-3.5 h-3.5 text-blue-400" />
+      case 'facebook':
+        return <Facebook className="w-3.5 h-3.5 text-indigo-400" />
+    }
+  }
+
+  return (
+    <div className="space-y-6 py-2">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
+            <CalendarDays className="w-7 h-7 text-emerald-400" />
+            Agenda de Publicações
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            Planeje suas postagens multicanal. Na hora marcada, o status muda automaticamente para
+            'pronta para publicar' com notificação.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSync}
+            disabled={isSyncing}
+            className="border-slate-800 bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800 text-xs flex items-center gap-1.5"
+            title="Verificar horários programados agora"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            Sincronizar Status
+          </Button>
+
+          <Button
+            onClick={() => setModalOpen(true)}
+            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-[0_0_20px_rgba(16,185,129,0.4)]"
+          >
+            <PlusCircle className="w-4 h-4 mr-1.5" />
+            Agendar Publicação
+          </Button>
+        </div>
+      </div>
+
+      {/* Info notice bar */}
+      <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-md flex items-start gap-3 text-xs text-slate-300">
+        <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+        <div>
+          <strong className="text-white">Fluxo do Agendamento:</strong> O app prepara o texto e as
+          redes escolhidas. Na data/hora marcada, o sistema atualiza o status para{' '}
+          <span className="text-emerald-400 font-semibold">'pronta para publicar'</span> e emite uma
+          notificação com o link para você efetuar a postagem na rede social desejada.
+        </div>
+      </div>
+
+      {/* Publications List */}
+      {isLoading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-28 rounded-xl bg-slate-900/40 border border-slate-800 animate-pulse"
+            />
+          ))}
+        </div>
+      ) : publications.length === 0 ? (
+        <div className="text-center py-16 px-4 rounded-2xl bg-slate-900/30 border border-slate-800/80 space-y-3">
+          <CalendarDays className="w-10 h-10 text-slate-500 mx-auto" />
+          <h3 className="text-base font-semibold text-white">Nenhuma publicação agendada</h3>
+          <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            Cadastre um post com data, hora e redes sociais para testar o gatilho automático de
+            notificação.
+          </p>
+          <Button
+            onClick={() => setModalOpen(true)}
+            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs"
+          >
+            Agendar Primeiro Post
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {publications.map((pub) => {
+            const pubDate = new Date(pub.scheduled_date)
+            const isReady = pub.status === 'pronta'
+            const isPublished = pub.status === 'publicada'
+
+            return (
+              <Card
+                key={pub.id}
+                className={`bg-slate-900/70 border-slate-800/80 hover:border-slate-700 transition-all ${
+                  isReady
+                    ? 'border-emerald-500/40 shadow-[0_0_15px_rgba(16,185,129,0.15)] bg-emerald-950/10'
+                    : ''
+                }`}
+              >
+                <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  {/* Left Column: Date badge and Caption */}
+                  <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                    <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-center shrink-0 w-16">
+                      <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                        {pubDate.toLocaleDateString('pt-BR', { month: 'short' })}
+                      </span>
+                      <span className="block text-lg font-extrabold text-white leading-tight">
+                        {pubDate.getDate()}
+                      </span>
+                      <span className="block text-[10px] font-mono text-cyan-400">
+                        {pubDate.toLocaleTimeString('pt-BR', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <StatusPill status={pub.status} />
+                        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-950 border border-slate-800">
+                          {pub.networks.map((net) => (
+                            <span key={net}>{renderNetworkIcon(net)}</span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <p className="text-xs sm:text-sm text-slate-200 line-clamp-2 leading-relaxed">
+                        {pub.caption}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Actions */}
+                  <div className="flex items-center justify-end gap-2 shrink-0 border-t md:border-t-0 pt-2 md:pt-0 border-slate-800">
+                    {isReady && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleMarkAsPublished(pub)}
+                        className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-[0_0_12px_rgba(16,185,129,0.3)]"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5 mr-1.5" />
+                        Marcar como Publicado
+                      </Button>
+                    )}
+
+                    {!isReady && !isPublished && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          updatePublication(pub.id, { status: 'pronta' }).then(() => {
+                            toast.success("Status antecipado para 'pronta para publicar'!")
+                            loadData()
+                          })
+                        }}
+                        className="border-slate-800 bg-slate-950 text-slate-300 hover:text-white text-xs"
+                      >
+                        Antecipar p/ Pronta
+                      </Button>
+                    )}
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDelete(pub.id)}
+                      className="text-slate-500 hover:text-rose-400"
+                      title="Excluir"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+
+      {/* New Publication Dialog */}
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="bg-slate-950 border-slate-800 text-slate-100 max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-emerald-400" />
+              Agendar Nova Publicação
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-400">
+              Escolha as redes de destino, a data e hora e redija a legenda da publicação.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreate} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs text-slate-300 font-medium">Redes Sociais</Label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleNetwork('instagram')}
+                  className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                    selectedNetworks.includes('instagram')
+                      ? 'bg-pink-950/40 border-pink-500/50 text-pink-300 shadow-[0_0_10px_rgba(236,72,153,0.2)]'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <Instagram className="w-4 h-4" />
+                  Instagram
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleNetwork('linkedin')}
+                  className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                    selectedNetworks.includes('linkedin')
+                      ? 'bg-blue-950/40 border-blue-500/50 text-blue-300 shadow-[0_0_10px_rgba(59,130,246,0.2)]'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <Linkedin className="w-4 h-4" />
+                  LinkedIn
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleNetwork('facebook')}
+                  className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                    selectedNetworks.includes('facebook')
+                      ? 'bg-indigo-950/40 border-indigo-500/50 text-indigo-300 shadow-[0_0_10px_rgba(99,102,241,0.2)]'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <Facebook className="w-4 h-4" />
+                  Facebook
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="pub-date" className="text-xs text-slate-300">
+                  Data de Publicação
+                </Label>
+                <Input
+                  id="pub-date"
+                  type="date"
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="bg-slate-900 border-slate-800 text-slate-100 text-xs"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="pub-time" className="text-xs text-slate-300">
+                  Horário (24h)
+                </Label>
+                <Input
+                  id="pub-time"
+                  type="time"
+                  value={scheduledTime}
+                  onChange={(e) => setScheduledTime(e.target.value)}
+                  className="bg-slate-900 border-slate-800 text-slate-100 text-xs"
+                  required
+                />
+              </div>
+            </div>
+
+            {strategies.length > 0 && (
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-300">
+                  Vincular a uma Estratégia (Opcional)
+                </Label>
+                <Select value={selectedStrategyId} onValueChange={setSelectedStrategyId}>
+                  <SelectTrigger className="bg-slate-900 border-slate-800 text-xs text-slate-200">
+                    <SelectValue placeholder="Selecione uma estratégia..." />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-950 border-slate-800 text-slate-200">
+                    <SelectItem value="">Nenhuma estratégia específica</SelectItem>
+                    {strategies.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} ({s.expert})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pub-caption" className="text-xs text-slate-300">
+                Texto / Legenda do Post
+              </Label>
+              <Textarea
+                id="pub-caption"
+                rows={4}
+                placeholder="Escreva a legenda com o gancho nos primeiros segundos e CTA no final..."
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                className="bg-slate-900 border-slate-800 text-slate-100 text-xs resize-none"
+                required
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setModalOpen(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs"
+              >
+                {isSubmitting ? 'Agendando...' : 'Confirmar Agendamento'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

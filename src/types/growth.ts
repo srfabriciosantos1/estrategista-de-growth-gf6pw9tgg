@@ -1,0 +1,115 @@
+export type StageName =
+  | 'Posicionamento'
+  | 'Planejamento'
+  | 'Produção'
+  | 'Distribuição'
+  | 'Crescimento'
+  | 'Conversão'
+  | 'Análise'
+
+export const STAGES_ORDER: StageName[] = [
+  'Posicionamento',
+  'Planejamento',
+  'Produção',
+  'Distribuição',
+  'Crescimento',
+  'Conversão',
+  'Análise',
+]
+
+export interface StrategyRecord {
+  id: string
+  user_id: string
+  name: string
+  expert: string
+  niche: string
+  offer: string
+  objective: string
+  current_stage: StageName
+  status: 'em_andamento' | 'concluida' | 'pausada'
+  progress: number
+  created: string
+  updated: string
+}
+
+export interface ChecklistItem {
+  id: string
+  text: string
+  completed: boolean
+}
+
+export interface StageRecord {
+  id: string
+  user_id: string
+  strategy_id: string
+  order: number
+  title: string
+  description: string
+  checklist: ChecklistItem[]
+  notes: string
+  completed: boolean
+  created: string
+  updated: string
+}
+
+export type SocialNetwork = 'instagram' | 'facebook' | 'linkedin'
+
+export interface PublicationRecord {
+  id: string
+  user_id: string
+  strategy_id?: string
+  caption: string
+  scheduled_date: string
+  networks: SocialNetwork[]
+  status: 'agendada' | 'pronta' | 'publicada'
+  image_url?: string
+  notified?: boolean
+  created: string
+  updated: string
+}
+
+export interface SocialProfileRecord {
+  id: string
+  user_id: string
+  network: SocialNetwork
+  username: string
+  profile_url: string
+  created: string
+  updated: string
+}
+
+export interface MetricRecord {
+  id: string
+  user_id: string
+  network: SocialNetwork
+  period: string
+  followers: number
+  reach: number
+  engagement: number
+  notes?: string
+  created: string
+  updated: string
+}
+
+export interface NotificationRecord {
+  id: string
+  user_id: string
+  title: string
+  message: string
+  type: 'publication' | 'stage' | 'strategy' | 'system'
+  read: boolean
+  link?: string
+  created: string
+  updated: string
+}
+
+export interface SubscriptionRecord {
+  id: string
+  user_id: string
+  plan: 'starter' | 'expert_pro' | 'growth_master'
+  status: 'ativo' | 'pendente' | 'cancelado'
+  price: number
+  billing_cycle: string
+  created: string
+  updated: string
+}
