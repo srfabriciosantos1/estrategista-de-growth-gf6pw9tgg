@@ -54,7 +54,20 @@ export interface StageRecord {
   updated: string
 }
 
-export type SocialNetwork = 'instagram' | 'facebook' | 'linkedin'
+/**
+ * Redes sociais suportadas. Instagram/Facebook/LinkedIn têm conector
+ * (publicação automática); TikTok/YouTube/X são MANUAIS: perfil cadastrado
+ * à mão e publicação feita pelo próprio usuário, sem integração.
+ */
+export type SocialNetwork = 'instagram' | 'facebook' | 'linkedin' | 'tiktok' | 'youtube' | 'x'
+
+/** Redes com conector (publicação automática). */
+export const CONNECTED_NETWORKS: SocialNetwork[] = ['instagram', 'facebook', 'linkedin']
+
+/** Redes manuais (perfil cadastrado à mão, publicação manual). */
+export const MANUAL_NETWORKS: SocialNetwork[] = ['tiktok', 'youtube', 'x']
+
+export const isManualNetwork = (n: SocialNetwork) => MANUAL_NETWORKS.includes(n)
 
 export type PublicationStatus = 'agendada' | 'pronta' | 'publicada' | 'parcial'
 

@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import {
+  SocialNetwork,
   SocialProfileRecord,
   MetricRecord,
   NotificationRecord,
@@ -15,7 +16,7 @@ export async function listSocialProfiles(): Promise<SocialProfileRecord[]> {
 }
 
 export async function upsertSocialProfile(data: {
-  network: 'instagram' | 'facebook' | 'linkedin'
+  network: SocialNetwork
   username: string
   profile_url: string
 }): Promise<SocialProfileRecord> {
@@ -52,7 +53,7 @@ export async function listMetrics(): Promise<MetricRecord[]> {
 }
 
 export async function createMetric(data: {
-  network: 'instagram' | 'facebook' | 'linkedin'
+  network: SocialNetwork
   period: string
   followers: number
   reach: number

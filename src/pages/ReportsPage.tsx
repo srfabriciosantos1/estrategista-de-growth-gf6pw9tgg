@@ -4,9 +4,19 @@ import {
   createMetric,
   listNotifications,
   markNotificationAsRead,
+  listSocialProfiles,
 } from '@/services/growthExtras'
 import { listStrategies } from '@/services/strategies'
-import { MetricRecord, NotificationRecord, StrategyRecord, SocialNetwork } from '@/types/growth'
+import {
+  MetricRecord,
+  NotificationRecord,
+  StrategyRecord,
+  SocialNetwork,
+  SocialProfileRecord,
+} from '@/types/growth'
+import { NETWORKS, NETWORK_LABELS, NETWORK_STYLES, MANUAL_NETWORKS } from '@/lib/networks'
+import { ManualNetworkCard } from '@/components/reports/ManualNetworkCard'
+import { NETWORK_ICONS } from '@/lib/networkIcons'
 import {
   BarChart3,
   TrendingUp,
@@ -16,6 +26,7 @@ import {
   PlusCircle,
   Bell,
   PlugZap,
+  UserPlus,
 } from 'lucide-react'
 import { SocialConnectionRow } from '@/components/skip/SocialConnectionRow'
 import GaSection from '@/components/reports/GoogleAnalyticsSection'
@@ -46,6 +57,7 @@ export default function ReportsPage() {
   const [metrics, setMetrics] = useState<MetricRecord[]>([])
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [strategies, setStrategies] = useState<StrategyRecord[]>([])
+  const [profiles, setProfiles] = useState<SocialProfileRecord[]>([])
 
   // New metric modal
   const [metricModalOpen, setMetricModalOpen] = useState(false)
@@ -68,10 +80,16 @@ export default function ReportsPage() {
 
   const loadAll = async () => {
     try {
-      const [m, n, s] = await Promise.all([listMetrics(), listNotifications(), listStrategies()])
+      const [m, n, s, p] = await Promise.all([
+        listMetrics(),
+        listNotifications(),
+        listStrategies(),
+        listSocialProfiles(),
+      ])
       setMetrics(m)
       setNotifications(n)
       setStrategies(s)
+      setProfiles(p)
     } catch {
       toast.error('Erro ao carregar relatórios.')
     }
@@ -111,10 +129,10 @@ export default function ReportsPage() {
       ? (metrics.reduce((acc, curr) => acc + (curr.engagement || 0), 0) / metrics.length).toFixed(1)
       : '0'
 
-  const networkIcons = {
-    instagram: <Instagram className="w-4 h-4 text-pink-400" />,
-    linkedin: <Linkedin className="w-4 h-4 text-blue-400" />,
-    facebook: <Facebook className="w-4 h-4 text-indigo-400" />,
+  const renderNetworkIcon = (net: string, size = 'w-4 h-4') => {
+    const Icon = NETWORK_ICONS[net]
+    if (!Icon) return null
+    return <Icon className={`${size} ${NETWORK_STYLES[net as SocialNetwork].icon}`} />
   }
 
   return (
@@ -243,6 +261,34 @@ export default function ReportsPage() {
         </div>
       </div>
 
+      {/* Redes manuais (TikTok/YouTube/X): perfil cadastrado à mão, sem integração */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <UserPlus className="w-4 h-4 text-amber-400" />
+            Redes Manuais (cadastro de perfil)
+          </h2>
+          <span className="text-xs text-slate-500">TikTok • YouTube • X</span>
+        </div>
+        <p className="text-xs text-slate-400 leading-relaxed max-w-3xl">
+          Essas redes não têm integração automática nesta plataforma: cadastre o perfil (nome e URL)
+          para acompanhá-las na estratégia. Publicações agendadas para elas ficam{' '}
+          <span className="text-emerald-400 font-semibold">'prontas para publicar'</span> na hora
+          marcada, com lembrete para você postar manualmente, e as métricas são lançadas à mão.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {MANUAL_NETWORKS.map((net) => (
+            <ManualNetworkCard
+              key={net}
+              network={net}
+              profile={profiles.find((p) => p.network === net)}
+              onSaved={loadAll}
+            />
+          ))}
+        </div>
+      </div>
+
       {/* Google Analytics (app connectors — leitura de métricas reais) */}
       <GaSection />
 
@@ -275,7 +321,7 @@ export default function ReportsPage() {
                     >
                       <div className="flex items-center gap-3">
                         <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                          {networkIcons[m.network]}
+                          {renderNetworkIcon(m.network)}
                         </div>
                         <div>
                           <p className="text-xs font-bold text-white capitalize">{m.network}</p>
@@ -391,9 +437,11 @@ export default function ReportsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-slate-950 border-slate-800 text-slate-200">
-                    <SelectItem value="instagram">Instagram</SelectItem>
-                    <SelectItem value="linkedin">LinkedIn</SelectItem>
-                    <SelectItem value="facebook">Facebook</SelectItem>
+                    {NETWORKS.map((net) => (
+                      <SelectItem key={net} value={net}>
+                        {NETWORK_LABELS[net]}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

@@ -16,9 +16,11 @@ interface StatusPillProps {
     | string
   size?: 'sm' | 'md'
   className?: string
+  /** Texto extra dentro da pílula (ex.: lembrete de publicação manual na rede). */
+  hint?: string
 }
 
-export function StatusPill({ status, size = 'sm', className }: StatusPillProps) {
+export function StatusPill({ status, size = 'sm', className, hint }: StatusPillProps) {
   const configs: Record<
     string,
     { label: string; bg: string; text: string; border: string; icon: React.ReactNode }
@@ -119,6 +121,9 @@ export function StatusPill({ status, size = 'sm', className }: StatusPillProps) 
     >
       {item.icon}
       <span>{item.label}</span>
+      {hint && (
+        <span className="normal-case font-normal tracking-normal text-slate-300/90">— {hint}</span>
+      )}
     </span>
   )
 }

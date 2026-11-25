@@ -7,10 +7,14 @@
 // Como funciona:
 // - Cron a cada 2 minutos busca publications com status 'agendada' cujo
 //   scheduled_date já venceu e publica em cada rede escolhida.
+// - TikTok, YouTube e X NÃO têm conector nesta plataforma: são MANUAIS. Uma
+//   publicação só com redes manuais NUNCA toca $connectors — vira 'pronta'
+//   (igual ao comportamento pré-0.0.2) e notifica o usuário para publicar
+//   manualmente na rede.
 // - Todo resultado por rede (ok/erro/post_id) fica em publish_results (JSON).
 // - Status final: 'publicada' (todas as redes), 'parcial' (algumas falharam,
 //   com notificação explicando o que faltou) ou 'pronta' (nenhuma rede
-//   conectada — fallback igual ao comportamento manual antigo).
+//   conectada ou só redes manuais).
 // - ids externos resolvidos (ig_user_id, page_id, author URN) são persistidos
 //   em social_profiles (connector_toolkit / external_id / connected).
 // - O endpoint manual POST /backend/v1/publications/sync-status (growth_api.js)
@@ -22,6 +26,17 @@
 
 cronAdd('autopublish_publications', '*/2 * * * *', () => {
   const TOOLKITS = { instagram: 'instagram', facebook: 'facebook', linkedin: 'linkedin' }
+
+  // Redes manuais (sem conector na plataforma): nunca publicam via API.
+  const MANUAL_NETWORKS = { tiktok: 'TikTok', youtube: 'YouTube', x: 'X' }
+  const LABELS = {
+    instagram: 'Instagram',
+    facebook: 'Facebook',
+    linkedin: 'LinkedIn',
+    tiktok: 'TikTok',
+    youtube: 'YouTube',
+    x: 'X',
+  }
 
   // Executa uma tool do connector como o usuário. Retorna { ok, data, error }.
   const runConnector = (user, tool, args) => {
@@ -311,6 +326,30 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
       return
     }
 
+    // Redes manuais (TikTok, YouTube, X) NUNCA publicam via API: quando a
+    // publicação tem alguma rede automática, as manuais ficam de fora do
+    // fluxo do conector (o usuário publica na mão depois). Se SÓ há redes
+    // manuais, a publicação vai direto para 'pronta' + notificação — mesmo
+    // comportamento de antes da integração (pré-0.0.2).
+    const manual = networks.filter((n) => MANUAL_NETWORKS[n])
+    const automatic = networks.filter((n) => !MANUAL_NETWORKS[n])
+    if (automatic.length === 0) {
+      const nomes = manual.map((n) => MANUAL_NETWORKS[n]).join(', ')
+      promoteToReady(
+        app,
+        pub,
+        'Publicação manual (' +
+          nomes +
+          '): ' +
+          (manual.length > 1
+            ? 'abra as redes e publique a postagem no horário escolhido'
+            : 'abra a rede e publique a postagem no horário escolhido') +
+          ' — esta plataforma não publica nelas automaticamente.',
+      )
+      return
+    }
+    networks = automatic
+
     const results = {}
     let publishedCount = 0
     const failures = []
@@ -395,17 +434,34 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
         pub.set('notified', true)
         app.save(pub)
         const motivos = failures.map((n) => n + ': ' + (results[n] ? results[n].error : ''))
-        createNotification(
-          app,
-          userId,
-          'Publicação não foi automática — veja o que faltou',
-          'O post "' +
-            caption +
-            '" não publicou automaticamente. ' +
-            motivos.join(' | ') +
-            ' O post ficou pronto para publicar manualmente.',
-          '/agenda',
-        )
+        if (manual.length > 0) {
+          const nomes = manual.map((n) => MANUAL_NETWORKS[n]).join(', ')
+          createNotification(
+            app,
+            userId,
+            'Publicação com redes manuais — publique na mão nelas',
+            'O post "' +
+              caption +
+              '" tentou publicar só nas redes integradas (' +
+              networks.map((n) => LABELS[n] || n).join(', ') +
+              '). Em ' +
+              nomes +
+              ', publique manualmente no horário escolhido — elas não publicam via API.',
+            '/agenda',
+          )
+        } else {
+          createNotification(
+            app,
+            userId,
+            'Publicação não foi automática — veja o que faltou',
+            'O post "' +
+              caption +
+              '" não publicou automaticamente. ' +
+              motivos.join(' | ') +
+              ' O post ficou pronto para publicar manualmente.',
+            '/agenda',
+          )
+        }
       }
     }
   }

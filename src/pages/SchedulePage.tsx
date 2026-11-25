@@ -10,12 +10,16 @@ import { listStrategies } from '@/services/strategies'
 import { PublicationRecord, StrategyRecord, SocialNetwork } from '@/types/growth'
 import { StatusPill } from '@/components/StatusPill'
 import {
+  NETWORKS,
+  NETWORK_LABELS,
+  NETWORK_STYLES,
+  MANUAL_NETWORKS as MANUAL_LIST,
+} from '@/lib/networks'
+import { NETWORK_ICONS } from '@/lib/networkIcons'
+import {
   CalendarDays,
   PlusCircle,
   Clock,
-  Instagram,
-  Linkedin,
-  Facebook,
   Trash2,
   CheckCircle,
   AlertCircle,
@@ -23,6 +27,7 @@ import {
   RefreshCw,
   Send,
   Share2,
+  Hand,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -63,6 +68,12 @@ export default function SchedulePage() {
   ])
   const [selectedStrategyId, setSelectedStrategyId] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Redes manuais escolhidas (TikTok/YouTube/X): geram o lembrete no formulário
+  // e, no backend, nunca tentam publicação via API — viram 'pronta' + aviso.
+  const selectedManual = selectedNetworks.filter((n) => MANUAL_LIST.includes(n))
+  const hasManualSelection = selectedManual.length > 0
+  const manualLabels = selectedManual.map((n) => NETWORK_LABELS[n]).join(', ')
 
   const loadData = async () => {
     setIsLoading(true)
@@ -177,15 +188,10 @@ export default function SchedulePage() {
     }
   }
 
-  const renderNetworkIcon = (net: SocialNetwork) => {
-    switch (net) {
-      case 'instagram':
-        return <Instagram className="w-3.5 h-3.5 text-pink-400" />
-      case 'linkedin':
-        return <Linkedin className="w-3.5 h-3.5 text-blue-400" />
-      case 'facebook':
-        return <Facebook className="w-3.5 h-3.5 text-indigo-400" />
-    }
+  const renderNetworkIcon = (net: string) => {
+    const Icon = NETWORK_ICONS[net]
+    if (!Icon) return null
+    return <Icon className={`w-3.5 h-3.5 ${NETWORK_STYLES[net as SocialNetwork].icon}`} />
   }
 
   return (
@@ -299,8 +305,18 @@ export default function SchedulePage() {
                     </div>
 
                     <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <StatusPill status={pub.status} />
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <StatusPill
+                          status={pub.status}
+                          hint={
+                            isReady && pub.networks.some((n) => MANUAL_LIST.includes(n))
+                              ? `Publicar manualmente na rede: ${pub.networks
+                                  .filter((n) => MANUAL_LIST.includes(n))
+                                  .map((n) => NETWORK_LABELS[n])
+                                  .join(', ')}`
+                              : undefined
+                          }
+                        />
                         <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-950 border border-slate-800">
                           {pub.networks.map((net) => (
                             <span key={net}>{renderNetworkIcon(net)}</span>
@@ -401,44 +417,37 @@ export default function SchedulePage() {
           <form onSubmit={handleCreate} className="space-y-4 pt-2">
             <div className="space-y-1.5">
               <Label className="text-xs text-slate-300 font-medium">Redes Sociais</Label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleNetwork('instagram')}
-                  className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                    selectedNetworks.includes('instagram')
-                      ? 'bg-pink-950/40 border-pink-500/50 text-pink-300 shadow-[0_0_10px_rgba(236,72,153,0.2)]'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
-                >
-                  <Instagram className="w-4 h-4" />
-                  Instagram
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleNetwork('linkedin')}
-                  className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                    selectedNetworks.includes('linkedin')
-                      ? 'bg-blue-950/40 border-blue-500/50 text-blue-300 shadow-[0_0_10px_rgba(59,130,246,0.2)]'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
-                >
-                  <Linkedin className="w-4 h-4" />
-                  LinkedIn
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleNetwork('facebook')}
-                  className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                    selectedNetworks.includes('facebook')
-                      ? 'bg-indigo-950/40 border-indigo-500/50 text-indigo-300 shadow-[0_0_10px_rgba(99,102,241,0.2)]'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
-                >
-                  <Facebook className="w-4 h-4" />
-                  Facebook
-                </button>
+              <div className="flex flex-wrap gap-2">
+                {NETWORKS.map((net) => {
+                  const st = NETWORK_STYLES[net]
+                  const selected = selectedNetworks.includes(net)
+                  const Icon = NETWORK_ICONS[net]
+                  return (
+                    <button
+                      key={net}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleNetwork(net)}
+                      className={`flex-1 min-w-[calc(33.333%-0.5rem)] py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                        selected
+                          ? `${st.selectedBg} ${st.selectedBorder} ${st.selectedText} ${st.glow}`
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 ${selected ? '' : st.icon}`} />
+                      {NETWORK_LABELS[net]}
+                    </button>
+                  )
+                })}
               </div>
+              {hasManualSelection && (
+                <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5 pt-0.5">
+                  <Hand className="w-3.5 h-3.5 shrink-0" />
+                  {manualLabels} não publicam via API: na hora marcada, a publicação fica{' '}
+                  <span className="font-semibold">'pronta para publicar'</span> com lembrete para
+                  você publicar manualmente na rede.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
