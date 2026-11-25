@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Building2,
   GitBranch,
+  LayoutDashboard,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NotificationsMenu } from '@/components/NotificationsMenu'
@@ -29,6 +30,7 @@ export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const navItems = [
+    { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, featured: true },
     { label: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
     { label: 'Growth System', path: '/minha-empresa/growth-system', icon: GitBranch },
     { label: 'Estratégias', path: '/estrategias', icon: Layers },
@@ -79,7 +81,9 @@ export default function Layout() {
                         `flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                           isActive
                             ? 'bg-slate-800/80 text-cyan-400 border border-cyan-500/30 shadow-[0_0_12px_rgba(6,182,212,0.15)]'
-                            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                            : item.featured
+                              ? 'text-cyan-300 hover:text-cyan-200 bg-cyan-500/10 border border-cyan-500/30 shadow-[0_0_12px_rgba(6,182,212,0.2)] hover:bg-cyan-500/20'
+                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
                         }`
                       }
                     >
@@ -189,7 +193,9 @@ export default function Layout() {
                   className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium ${
                     isActive
                       ? 'bg-slate-800 text-cyan-400 border border-cyan-500/30'
-                      : 'text-slate-300 hover:bg-slate-900'
+                      : item.featured
+                        ? 'text-cyan-300 bg-cyan-500/10 border border-cyan-500/30'
+                        : 'text-slate-300 hover:bg-slate-900'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">

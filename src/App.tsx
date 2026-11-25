@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import Layout from './components/Layout'
 import Index from './pages/Index'
+import DashboardPage from './pages/DashboardPage'
 import Login from './pages/Login'
 import NewStrategy from './pages/NewStrategy'
 import StrategiesList from './pages/StrategiesList'
@@ -43,6 +44,14 @@ const App = () => (
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Index />} />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/login" element={<Login />} />
             <Route
               path="/nova-estrategia"

@@ -255,6 +255,60 @@ export const getGaOverview = async (
   return { properties: reports }
 }
 
+// ── Dashboard em tempo real (usuários ativos agora, hoje e série diária) ────
+
+// Usuários ativos NESTE momento (relatório realtime do GA Data API,
+// janela dos últimos ~30 minutos).
+export const getGaRealtimeUsers = async (propertyId: string): Promise<number> => {
+  const result = await execute('GOOGLE_ANALYTICS_RUN_REALTIME_REPORT', {
+    property: propertyId,
+    metrics: [{ name: 'activeUsers' }],
+    limit: 1,
+  })
+  const report = unwrapData(result)
+  const rows = toRows(report)
+  return rows.length > 0 ? num(rows[0]?.metrics[0]) : 0
+}
+
+export interface GaTodaySnapshot {
+  activeUsers: number
+  sessions: number
+}
+
+// Usuários e sessões de HOJE (meia-noite local até agora).
+export const getGaToday = async (propertyId: string): Promise<GaTodaySnapshot> => {
+  const report = await runReport(propertyId, {
+    dateRanges: [{ startDate: 'today', endDate: 'today' }],
+    metrics: [{ name: 'activeUsers' }, { name: 'sessions' }],
+    limit: 1,
+  })
+  const rows = toRows(report)
+  return { activeUsers: num(rows[0]?.metrics[0]), sessions: num(rows[0]?.metrics[1]) }
+}
+
+export interface GaDailyPoint {
+  date: string // YYYYMMDD (bruto do GA)
+  label: string // dd/MM para o eixo
+  activeUsers: number
+  sessions: number
+}
+
+// Série diária dos últimos 14 dias (usuários ativos e sessões por dia).
+export const getGaDailySeries = async (propertyId: string): Promise<GaDailyPoint[]> => {
+  const report = await runReport(propertyId, {
+    dateRanges: [{ startDate: '13daysAgo', endDate: 'today' }],
+    dimensions: [{ name: 'date' }],
+    metrics: [{ name: 'activeUsers' }, { name: 'sessions' }],
+    orderBys: [{ dimension: { dimensionName: 'date' } }],
+    limit: 31,
+  })
+  return toRows(report).map((row) => {
+    const raw = row.dimensions[0] || ''
+    const label = raw.length === 8 ? `${raw.slice(4, 6)}/${raw.slice(6, 8)}` : raw
+    return { date: raw, label, activeUsers: num(row.metrics[0]), sessions: num(row.metrics[1]) }
+  })
+}
+
 // Estado da conexão do toolkit google_analytics para o usuário logado.
 export const getGaConnection = async (): Promise<GaConnection> => {
   const all = await listConnectors()
