@@ -18,6 +18,7 @@ import {
   PlugZap,
 } from 'lucide-react'
 import { SocialConnectionRow } from '@/components/skip/SocialConnectionRow'
+import GaSection from '@/components/reports/GoogleAnalyticsSection'
 import type { ConnectorStatus } from '@/lib/skipConnectors'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -241,6 +242,9 @@ export default function ReportsPage() {
           />
         </div>
       </div>
+
+      {/* Google Analytics (app connectors — leitura de métricas reais) */}
+      <GaSection />
 
       {/* Two columns: Metrics Log & System Notifications */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
