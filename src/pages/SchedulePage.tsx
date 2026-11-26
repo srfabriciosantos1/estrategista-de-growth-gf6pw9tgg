@@ -34,6 +34,7 @@ import {
   Send,
   Share2,
   Hand,
+  Copy,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,8 +59,8 @@ import {
 import { toast } from 'sonner'
 import { updatePostIdea } from '@/services/postIdeas'
 import { PublicationMediaPicker } from '@/components/publications/PublicationMediaPicker'
+import { PublicationDetailDialog } from '@/components/publications/PublicationDetailDialog'
 import { MediaThumbStrip, MediaBadge } from '@/components/publications/MediaThumbStrip'
-import { Download } from 'lucide-react'
 import { publicationFileUrl, type MediaFileInput } from '@/lib/publicationMedia'
 
 export interface PostIdeaPrefill {
@@ -67,6 +68,32 @@ export interface PostIdeaPrefill {
   networks?: SocialNetwork[]
   title?: string
   ideaId?: string
+}
+
+/** Formato da publicação no diálogo de nova publicação. */
+type PublicationFormMode = 'create' | 'republish'
+
+/**
+ * Baixa a mídia já salva de uma publicação e devolve como File, pronta para
+ * ser reanexada em uma nova publicação (republicação). Nada é movido ou
+ * alterado no registro original — a cópia usa arquivos novos.
+ */
+async function fetchSavedMediaAsFiles(
+  recordId: string,
+  filenames: string[],
+): Promise<MediaFileInput[]> {
+  const items: MediaFileInput[] = []
+  for (const name of filenames) {
+    try {
+      const res = await fetch(publicationFileUrl(recordId, name))
+      if (!res.ok) throw new Error(String(res.status))
+      const blob = await res.blob()
+      items.push({ file: new File([blob], name, { type: blob.type }) })
+    } catch {
+      // Falha ao baixar um arquivo: segue com o restante em vez de falhar tudo.
+    }
+  }
+  return items
 }
 
 export default function SchedulePage() {
@@ -109,6 +136,39 @@ export default function SchedulePage() {
 
   // Redes manuais escolhidas (TikTok/YouTube/X): geram o lembrete no formulário
   // e, no backend, nunca tentam publicação via API — viram 'pronta' + aviso.
+  // Detalhe: publicação aberta na visão integral. Republicar: abre o mesmo
+  // diálogo de criação, pré-preenchido como cópia (legenda + mídia + redes),
+  // para o usuário só escolher nova data/hora.
+  const [detailPub, setDetailPub] = useState<PublicationRecord | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [formMode, setFormMode] = useState<PublicationFormMode>('create')
+
+  const openDetail = (pub: PublicationRecord) => {
+    setDetailPub(pub)
+    setDetailOpen(true)
+  }
+
+  const handleRepublish = (pub: PublicationRecord) => {
+    setDetailOpen(false)
+    setFormMode('republish')
+    setCaption(pub.caption)
+    setSelectedNetworks(pub.networks.length > 0 ? pub.networks : selectedNetworks)
+    setSelectedStrategyId(pub.strategy_id || '')
+    setMediaFiles([]) // a mídia é copiada via republishMedia (arquivos salvos)
+    setRepublishMedia(pub.media || [])
+    setRepublishSourceId(pub.id)
+    const next = new Date()
+    next.setDate(next.getDate() + 1)
+    setScheduledDate(next.toISOString().split('T')[0])
+    setScheduledTime('10:00')
+    setModalOpen(true)
+  }
+
+  // Mídia já salva da publicação original, copiada ao republicar: filenames
+  // (o createPublication anexa os arquivos baixados do registro original).
+  const [republishMedia, setRepublishMedia] = useState<string[]>([])
+  const [republishSourceId, setRepublishSourceId] = useState<string | null>(null)
+
   const selectedManual = selectedNetworks.filter((n) => MANUAL_LIST.includes(n))
   const hasManualSelection = selectedManual.length > 0
   const manualLabels = selectedManual.map((n) => NETWORK_LABELS[n]).join(', ')
@@ -176,6 +236,13 @@ export default function SchedulePage() {
 
     setIsSubmitting(true)
     try {
+      // Republicação: a mídia da publicação original (já salva no PocketBase)
+      // é baixada e reanexada — a original não é alterada, nada é movido.
+      let copyMedia: MediaFileInput[] = []
+      if (formMode === 'republish' && republishSourceId && republishMedia.length > 0) {
+        copyMedia = await fetchSavedMediaAsFiles(republishSourceId, republishMedia)
+      }
+
       // Após a publicação automática (cron), o status pode vir 'publicada',
       // 'parcial' ou 'pronta' dependendo das redes conectadas.
       const created = await createPublication({
@@ -183,7 +250,7 @@ export default function SchedulePage() {
         scheduled_date: isoString,
         networks: selectedNetworks,
         strategy_id: selectedStrategyId || undefined,
-        media: mediaFiles,
+        media: [...mediaFiles, ...copyMedia],
       })
 
       // Publicação criada a partir de uma ideia: marca a ideia como 'agendada'.
@@ -208,6 +275,9 @@ export default function SchedulePage() {
       setModalOpen(false)
       setCaption('')
       setMediaFiles([])
+      setRepublishMedia([])
+      setRepublishSourceId(null)
+      setFormMode('create')
       loadData()
     } catch (err: any) {
       toast.error(err.message || 'Erro ao agendar publicação.')
@@ -283,7 +353,12 @@ export default function SchedulePage() {
           </Button>
 
           <Button
-            onClick={() => setModalOpen(true)}
+            onClick={() => {
+              setFormMode('create')
+              setRepublishMedia([])
+              setRepublishSourceId(null)
+              setModalOpen(true)
+            }}
             className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-[0_0_20px_rgba(16,185,129,0.4)]"
           >
             <PlusCircle className="w-4 h-4 mr-1.5" />
@@ -324,7 +399,12 @@ export default function SchedulePage() {
             notificação.
           </p>
           <Button
-            onClick={() => setModalOpen(true)}
+            onClick={() => {
+              setFormMode('create')
+              setRepublishMedia([])
+              setRepublishSourceId(null)
+              setModalOpen(true)
+            }}
             className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs"
           >
             Agendar Primeiro Post
@@ -349,9 +429,20 @@ export default function SchedulePage() {
                     : ''
                 }`}
               >
-                <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <CardContent className="p-4 relative flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  {/* Card inteiro clicável — botão em overlay (stretched-link):
+                      abre a visão integral da publicação. Ações reais (baixar
+                      mídia, marcar, excluir) ficam acima dele com z-10. */}
+                  <button
+                    type="button"
+                    onClick={() => openDetail(pub)}
+                    aria-label={`Ver detalhes completos da publicação de ${pubDate.toLocaleDateString(
+                      'pt-BR',
+                    )} (status: ${pub.status})`}
+                    className="absolute inset-0 z-0 h-full w-full cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  />
                   {/* Left Column: Date badge and Caption */}
-                  <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                  <div className="flex items-start gap-3.5 flex-1 min-w-0 pointer-events-none">
                     <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-center shrink-0 w-16">
                       <span className="block text-[10px] font-bold text-slate-400 uppercase">
                         {pubDate.toLocaleDateString('pt-BR', { month: 'short' })}
@@ -395,18 +486,6 @@ export default function SchedulePage() {
                         <div className="flex items-center gap-2 flex-wrap pt-0.5">
                           <MediaThumbStrip recordId={pub.id} filenames={media} />
                           <MediaBadge count={media.length} hasVideo={hasVideoMedia} />
-                          {/* Redes manuais: baixe a mídia para subir por lá. */}
-                          {hasManualNet && (
-                            <a
-                              href={publicationFileUrl(pub.id, media[0])}
-                              download={media[0]}
-                              className="inline-flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 underline underline-offset-2"
-                              title="Baixar a mídia para publicar manualmente na rede"
-                            >
-                              <Download className="w-3 h-3" />
-                              Baixar mídia
-                            </a>
-                          )}
                         </div>
                       )}
 
@@ -444,7 +523,7 @@ export default function SchedulePage() {
                   </div>
 
                   {/* Right Column: Actions */}
-                  <div className="flex items-center justify-end gap-2 shrink-0 border-t md:border-t-0 pt-2 md:pt-0 border-slate-800">
+                  <div className="relative z-10 flex items-center justify-end gap-2 shrink-0 border-t md:border-t-0 pt-2 md:pt-0 border-slate-800">
                     {isReady && (
                       <Button
                         size="sm"
@@ -489,16 +568,23 @@ export default function SchedulePage() {
         </div>
       )}
 
-      {/* New Publication Dialog */}
+      {/* New/republish Publication Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="bg-slate-950 border-slate-800 text-slate-100 max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-white flex items-center gap-2">
               <CalendarDays className="w-5 h-5 text-emerald-400" />
-              Agendar Nova Publicação
+              {formMode === 'republish' ? 'Republicar Publicação' : 'Agendar Nova Publicação'}
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-400">
-              Escolha as redes de destino, a data e hora e redija a legenda da publicação.
+              {formMode === 'republish' ? (
+                <>
+                  Cópia republicada: legenda, mídia e redes já preenchidas a partir da publicação
+                  original — escolha a nova data e hora e confirme. A original permanece intacta.
+                </>
+              ) : (
+                <>Escolha as redes de destino, a data e hora e redija a legenda da publicação.</>
+              )}
             </DialogDescription>
           </DialogHeader>
 
@@ -605,6 +691,13 @@ export default function SchedulePage() {
             </div>
 
             <PublicationMediaPicker value={mediaFiles} onChange={setMediaFiles} />
+            {formMode === 'republish' && republishMedia.length > 0 && (
+              <p className="text-[11px] text-cyan-300/90 flex items-center gap-1.5 -mt-2">
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                {republishMedia.length} arquivo(s) de mídia da publicação original serão copiados
+                junto (imagem/vídeo/carrossel).
+              </p>
+            )}
 
             <DialogFooter className="pt-2">
               <Button
@@ -620,12 +713,27 @@ export default function SchedulePage() {
                 disabled={isSubmitting}
                 className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs"
               >
-                {isSubmitting ? 'Agendando...' : 'Confirmar Agendamento'}
+                {isSubmitting
+                  ? formMode === 'republish'
+                    ? 'Republicando...'
+                    : 'Agendando...'
+                  : formMode === 'republish'
+                    ? 'Republicar Publicação'
+                    : 'Confirmar Agendamento'}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Visão detalhada: legenda integral, mídia completa, redes, resultado
+          por rede e notificações relacionadas. */}
+      <PublicationDetailDialog
+        open={detailOpen}
+        publication={detailPub}
+        onOpenChange={setDetailOpen}
+        onRepublish={handleRepublish}
+      />
     </div>
   )
 }
