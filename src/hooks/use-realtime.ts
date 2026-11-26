@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { RecordModel, RecordSubscription } from 'pocketbase'
 
 import pb from '@/lib/pocketbase/client'
 
@@ -8,11 +9,15 @@ import pb from '@/lib/pocketbase/client'
  * Uses the per-listener UnsubscribeFunc so multiple components
  * can safely subscribe to the same collection without conflicts.
  *
- * Sem generic: o handler apenas sinaliza "houve mudança" e quem escuta
- * recarrega os dados — não precisamos tipar o payload contra RecordModel
- * (interfaces próprias, como MetricRecord, não satisfazem essa constraint).
+ * Generic over the record type: pass your collection's interface as
+ * `useRealtime<MyRecord>(...)` to get a typed subscription payload
+ * instead of `unknown`.
  */
-export function useRealtime(collectionName: string, callback: () => void, enabled: boolean = true) {
+export function useRealtime<TRecord extends RecordModel = RecordModel>(
+  collectionName: string,
+  callback: (data: RecordSubscription<TRecord>) => void,
+  enabled: boolean = true,
+) {
   const callbackRef = useRef(callback)
   callbackRef.current = callback
 
@@ -22,9 +27,9 @@ export function useRealtime(collectionName: string, callback: () => void, enable
     let unsubscribeFn: (() => Promise<void>) | undefined
     let cancelled = false
 
-    pb.collection(collectionName)
-      .subscribe('*', () => {
-        callbackRef.current()
+    pb.collection<TRecord>(collectionName)
+      .subscribe('*', (e) => {
+        callbackRef.current(e)
       })
       .then((fn) => {
         if (cancelled) {

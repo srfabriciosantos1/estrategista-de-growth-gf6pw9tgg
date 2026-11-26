@@ -47,24 +47,61 @@ cronAdd('publish_selftest_create', '23 09 * * *', () => {
     )
     let targetUser = null
     let targetNetwork = 'instagram'
+    // Não existe pré-checa barata de conexão em pb_hooks ($connectors.list não
+    // está disponível). A fonte da verdade é o próprio $connectors.execute:
+    // tenta INSTAGRAM_GET_USER_INFO('me') e aceita a primeira conta que expõe
+    // ID profissional (erro 'REDE_NAO_CONECTADA' = sem conexão, segue adiante).
+    const probeNetwork = (user, network) => {
+      let probe = null
+      try {
+        if (network === 'instagram') {
+          probe = $connectors.execute(user, 'INSTAGRAM_GET_USER_INFO', {
+            ig_user_id: 'me',
+            fields: 'id',
+          })
+        } else if (network === 'facebook') {
+          probe = $connectors.execute(user, 'FACEBOOK_LIST_MANAGED_PAGES', {
+            fields: 'id',
+            limit: 1,
+          })
+        } else {
+          probe = $connectors.execute(user, 'LINKEDIN_GET_MY_INFO', {})
+        }
+      } catch (_) {
+        probe = null
+      }
+      if (!probe || !probe.successful) return null
+      const inner = unwrap(probe.data) || {}
+      if (network === 'instagram') {
+        return inner.id && /^\d+$/.test(String(inner.id)) ? String(inner.id) : null
+      }
+      if (network === 'facebook') {
+        const pages = Array.isArray(inner) ? inner : inner.data || inner.pages || []
+        const page = Array.isArray(pages) ? pages[0] : null
+        return page && (page.id || page.page_id) ? String(page.id || page.page_id) : null
+      }
+      // linkedin
+      const urn = inner.author_urn || inner.urn || inner.sub_id || inner.member_urn || ''
+      if (typeof urn === 'string' && urn.indexOf('urn:li:person:') === 0) return urn
+      const plainId = inner.id || inner.member_id || ''
+      return plainId && String(plainId).indexOf('urn:') === -1 ? 'urn:li:person:' + plainId : null
+    }
+    const userTried = {}
     for (const pub of recent) {
       const uid = pub.getString('user_id')
-      if (!uid || targetUser) continue
+      if (!uid || targetUser || userTried[uid]) continue
+      userTried[uid] = true
       try {
         const user = app.findRecordById('users', uid)
-        const list = $connectors.list(user)
-        const conns = list && Array.isArray(list.connectors) ? list.connectors : []
-        const connected = conns.filter(
-          (c) =>
-            c &&
-            c.status === 'connected' &&
-            ['instagram', 'facebook', 'linkedin'].indexOf(c.toolkit) !== -1,
-        )
-        if (connected.length > 0) {
-          targetUser = user
-          targetNetwork = connected[0].toolkit
-          break
+        for (const network of ['instagram', 'facebook', 'linkedin']) {
+          const externalId = probeNetwork(user, network)
+          if (externalId) {
+            targetUser = user
+            targetNetwork = network
+            break
+          }
         }
+        if (targetUser) break
       } catch (_) {}
     }
     if (!targetUser) {

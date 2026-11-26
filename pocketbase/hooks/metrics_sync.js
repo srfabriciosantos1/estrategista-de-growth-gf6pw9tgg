@@ -35,25 +35,27 @@ cronAdd('metrics_sync', '23 * * * *', () => {
     }
     return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
   }
-  const isToolkitConnected = (user, toolkit) => {
-    try {
-      const list = $connectors.list(user)
-      if (list && Array.isArray(list.connectors)) {
-        const found = list.connectors.find((c) => c && c.toolkit === toolkit)
-        return !!(found && found.status === 'connected')
-      }
-      return false
-    } catch (_) {
-      return false
-    }
-  }
+  // NÃO se pré-checa conexão com $connectors.list: essa chamada falhou
+  // silenciosamente (resposta em ~1ms, sempre "não conectada") mesmo com a
+  // conta conectada na UI. A FONTE DA VERDADE é o próprio $connectors.execute:
+  // se a rede não está conectada, ele devolve o erro real, traduzido abaixo.
+  const NOT_CONNECTED_RE =
+    /not connected|não conectad|nao conectad|unauthor|forbidden|no .*connection|connect(ed)?_account|missing.*token|invalid.*token/i
   const runConnector = (user, tool, args) => {
     try {
       const r = $connectors.execute(user, tool, args || {})
       if (r && r.successful) return { ok: true, data: r.data }
-      return { ok: false, error: (r && r.error) || 'falha desconhecida no conector' }
+      const rawErr = (r && r.error) || 'falha desconhecida no conector'
+      return {
+        ok: false,
+        error: NOT_CONNECTED_RE.test(rawErr) ? 'REDE_NAO_CONECTADA' : rawErr,
+      }
     } catch (err) {
-      return { ok: false, error: (err && err.message) || String(err) }
+      const rawErr = (err && err.message) || String(err)
+      return {
+        ok: false,
+        error: NOT_CONNECTED_RE.test(rawErr) ? 'REDE_NAO_CONECTADA' : rawErr,
+      }
     }
   }
   // Valor numérico de uma métrica nomeada dentro de uma resposta de insights
@@ -114,12 +116,14 @@ cronAdd('metrics_sync', '23 * * * *', () => {
   for (const user of users) {
     // ---- Instagram (exige conta Business/Creator) ----
     try {
-      if (isToolkitConnected(user, 'instagram')) {
+      {
         const info = runConnector(user, 'INSTAGRAM_GET_USER_INFO', {
           ig_user_id: 'me',
           fields: 'id,username,followers_count',
         })
-        if (!info.ok) {
+        if (info.error === 'REDE_NAO_CONECTADA') {
+          // sem conexão IG: segue para a próxima rede sem barulho no log
+        } else if (!info.ok) {
           console.warn('metrics_sync: instagram falhou p/ ' + user.id + ': ' + info.error)
         } else {
           const u = unwrap(info.data)
@@ -166,12 +170,14 @@ cronAdd('metrics_sync', '23 * * * *', () => {
 
     // ---- Facebook (Página gerenciada pela conta conectada) ----
     try {
-      if (isToolkitConnected(user, 'facebook')) {
+      {
         const pages = runConnector(user, 'FACEBOOK_LIST_MANAGED_PAGES', {
           fields: 'id,name,followers_count,fan_count',
           limit: 5,
         })
-        if (!pages.ok) {
+        if (pages.error === 'REDE_NAO_CONECTADA') {
+          // sem conexão FB: segue para a próxima rede sem barulho no log
+        } else if (!pages.ok) {
           console.warn('metrics_sync: facebook falhou p/ ' + user.id + ': ' + pages.error)
         } else {
           const inner = unwrap(pages.data)
@@ -244,27 +250,33 @@ routerAdd(
       }
       return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
     }
-    const isToolkitConnected = (u, toolkit) => {
-      try {
-        const list = $connectors.list(u)
-        if (list && Array.isArray(list.connectors)) {
-          const found = list.connectors.find((c) => c && c.toolkit === toolkit)
-          return !!(found && found.status === 'connected')
-        }
-        return false
-      } catch (_) {
-        return false
-      }
-    }
+    // NÃO se pré-checa conexão com $connectors.list: essa chamada falha
+    // silenciosamente (sempre devolve "não conectada") mesmo com a conta
+    // conectada na UI. A FONTE DA VERDADE é o próprio $connectors.execute: se
+    // a rede não está conectada, ele devolve o erro real, traduzido abaixo
+    // (a UI mostra "conecte em Relatórios", igual ao comportamento esperado).
+    const NOT_CONNECTED_RE =
+      /not connected|não conectad|nao conectad|unauthor|forbidden|no .*connection|connect(ed)?_account|missing.*token|invalid.*token/i
     const runConnector = (u, tool, args) => {
       try {
         const r = $connectors.execute(u, tool, args || {})
         if (r && r.successful) return { ok: true, data: r.data }
-        return { ok: false, error: (r && r.error) || 'falha desconhecida no conector' }
+        const rawErr = (r && r.error) || 'falha desconhecida no conector'
+        return {
+          ok: false,
+          error: NOT_CONNECTED_RE.test(rawErr) ? 'REDE_NAO_CONECTADA' : rawErr,
+        }
       } catch (err) {
-        return { ok: false, error: (err && err.message) || String(err) }
+        const rawErr = (err && err.message) || String(err)
+        return { ok: false, error: NOT_CONNECTED_RE.test(rawErr) ? 'REDE_NAO_CONECTADA' : rawErr }
       }
     }
+    const notConnected = (networkId) => ({
+      network: networkId,
+      ok: false,
+      error:
+        'não está conectado(a) neste app. Conecte sua conta em Relatórios → Conexões de Redes.',
+    })
     const insightsValue = (inner, names) => {
       const wanted = Array.isArray(names) ? names : [names]
       const rows =
@@ -314,14 +326,14 @@ routerAdd(
 
     // ---- Instagram ----
     try {
-      if (!isToolkitConnected(user, 'instagram')) {
-        results.push({ network: 'instagram', ok: false, error: 'Instagram não está conectado.' })
-      } else {
+      {
         const info = runConnector(user, 'INSTAGRAM_GET_USER_INFO', {
           ig_user_id: 'me',
           fields: 'id,username,followers_count',
         })
-        if (!info.ok) {
+        if (info.error === 'REDE_NAO_CONECTADA') {
+          results.push(notConnected('instagram'))
+        } else if (!info.ok) {
           results.push({ network: 'instagram', ok: false, error: 'Instagram: ' + info.error })
         } else {
           const u = unwrap(info.data)
@@ -382,14 +394,14 @@ routerAdd(
 
     // ---- Facebook ----
     try {
-      if (!isToolkitConnected(user, 'facebook')) {
-        results.push({ network: 'facebook', ok: false, error: 'Facebook não está conectado.' })
-      } else {
+      {
         const pages = runConnector(user, 'FACEBOOK_LIST_MANAGED_PAGES', {
           fields: 'id,name,followers_count,fan_count',
           limit: 5,
         })
-        if (!pages.ok) {
+        if (pages.error === 'REDE_NAO_CONECTADA') {
+          results.push(notConnected('facebook'))
+        } else if (!pages.ok) {
           results.push({ network: 'facebook', ok: false, error: 'Facebook: ' + pages.error })
         } else {
           const inner = unwrap(pages.data)

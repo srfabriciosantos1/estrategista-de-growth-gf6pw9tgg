@@ -98,13 +98,18 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
   }
 
   // Executa uma tool do connector como o usuário. Retorna { ok, data, error }.
+  // Erros de rede não conectada são normalizados em 'REDE_NAO_CONECTADA'.
+  const NOT_CONNECTED_RE =
+    /not connected|não conectad|nao conectad|unauthor|forbidden|no .*connection|connect(ed)?_account|missing.*token|invalid.*token/i
   const runConnector = (user, tool, args) => {
     try {
       const r = $connectors.execute(user, tool, args || {})
       if (r && r.successful) return { ok: true, data: r.data }
-      return { ok: false, error: (r && r.error) || 'falha desconhecida no conector' }
+      const rawErr = (r && r.error) || 'falha desconhecida no conector'
+      return { ok: false, error: NOT_CONNECTED_RE.test(rawErr) ? 'REDE_NAO_CONECTADA' : rawErr }
     } catch (err) {
-      return { ok: false, error: (err && err.message) || String(err) }
+      const rawErr = (err && err.message) || String(err)
+      return { ok: false, error: NOT_CONNECTED_RE.test(rawErr) ? 'REDE_NAO_CONECTADA' : rawErr }
     }
   }
 
@@ -133,19 +138,11 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
     }
   }
 
-  // Verifica se o toolkit está conectado PARA O USUÁRIO (não o dono do app).
-  const isToolkitConnected = (user, toolkit) => {
-    try {
-      const list = $connectors.list(user)
-      if (list && Array.isArray(list.connectors)) {
-        const found = list.connectors.find((c) => c && c.toolkit === toolkit)
-        return !!(found && found.status === 'connected')
-      }
-      return false
-    } catch (_) {
-      return false
-    }
-  }
+  // NOTA: não existe pré-checa barata de "está conectado" em pb_hooks
+  // ($connectors.list não está disponível nesta plataforma). A fonte da verdade
+  // é o próprio $connectors.execute: runConnector normaliza o erro de rede
+  // não conectada em 'REDE_NAO_CONECTADA' e o fluxo trata abaixo.
+  const isToolkitConnected = () => true
 
   // Perfil do usuário na rede: cria/atualiza social_profiles com o id externo
   // resolvido na conexão (ig_user_id, page_id, author URN).
@@ -183,7 +180,13 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
   // o hook registra falha explicativa — nunca finge sucesso.
   const resolveInstagramUser = (user) => {
     const r = runConnector(user, 'INSTAGRAM_GET_USER_INFO', { ig_user_id: 'me' })
-    if (!r.ok) return { error: 'Conexão com Instagram indisponível: ' + r.error }
+    if (!r.ok)
+      return {
+        error:
+          r.error === 'REDE_NAO_CONECTADA'
+            ? 'Instagram não conectado neste app. Conecte sua conta em Relatórios → Conexões de Redes.'
+            : 'Conexão com Instagram indisponível: ' + r.error,
+      }
     const inner = unwrap(r.data)
     const id = inner.id || inner.ig_user_id || inner.business_account_id || inner.user_id
     if (id && typeof id === 'string' && /^\d+$/.test(id)) return { id: id }
@@ -275,7 +278,13 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
   // gerenciada pela conta conectada.
   const resolveFacebookPage = (user) => {
     const r = runConnector(user, 'FACEBOOK_LIST_MANAGED_PAGES', {})
-    if (!r.ok) return { error: 'Conexão com Facebook indisponível: ' + r.error }
+    if (!r.ok)
+      return {
+        error:
+          r.error === 'REDE_NAO_CONECTADA'
+            ? 'Facebook não conectado neste app. Conecte sua conta em Relatórios → Conexões de Redes.'
+            : 'Conexão com Facebook indisponível: ' + r.error,
+      }
     let pages = []
     const data = r.data
     if (Array.isArray(data)) {
@@ -355,7 +364,13 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
   // LinkedIn: publica no perfil pessoal com o URN do autor.
   const resolveLinkedinAuthor = (user) => {
     const r = runConnector(user, 'LINKEDIN_GET_MY_INFO', {})
-    if (!r.ok) return { error: 'Conexão com LinkedIn indisponível: ' + r.error }
+    if (!r.ok)
+      return {
+        error:
+          r.error === 'REDE_NAO_CONECTADA'
+            ? 'LinkedIn não conectado neste app. Conecte sua conta em Relatórios → Conexões de Redes.'
+            : 'Conexão com LinkedIn indisponível: ' + r.error,
+      }
     const inner = unwrap(r.data)
     const direct = inner.author_urn || inner.urn || inner.sub_id || inner.member_urn || ''
     if (direct && typeof direct === 'string' && direct.indexOf('urn:li:person:') === 0) {
@@ -578,17 +593,6 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
         failures.push(network)
         continue
       }
-      if (!isToolkitConnected(user, toolkit)) {
-        results[network] = {
-          status: 'falha',
-          error:
-            'Rede não conectada neste app. Conecte sua conta de ' +
-            network +
-            ' em Relatórios → Conexões de Redes para publicar automaticamente.',
-        }
-        failures.push(network)
-        continue
-      }
       const outcome = publishToNetwork(user, pub, network)
       if (outcome.ok) {
         const w = Array.isArray(outcome.warn)
@@ -600,7 +604,13 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
             : { status: 'publicada', post_id: outcome.post_id || '' }
         publishedCount++
       } else {
-        results[network] = { status: 'falha', error: outcome.error }
+        const erro =
+          outcome.error === 'REDE_NAO_CONECTADA'
+            ? 'Rede não conectada neste app. Conecte sua conta de ' +
+              network +
+              ' em Relatórios → Conexões de Redes para publicar automaticamente.'
+            : outcome.error
+        results[network] = { status: 'falha', error: erro }
         failures.push(network)
       }
       // Guarda o id externo resolvido (ig_user_id / page_id / author URN).
@@ -642,12 +652,17 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
         '/agenda',
       )
     } else {
-      // Nenhuma rede publicou.
-      let noneConnected = true
-      for (const n of networks) {
-        const toolkit = TOOLKITS[n]
-        if (toolkit && isToolkitConnected(user, toolkit)) noneConnected = false
-      }
+      // Nenhuma rede publicou: só é "nenhuma conectada" quando TODAS as falhas
+      // foram de rede não conectada (erro normalizado pelo runConnector).
+      const noneConnected =
+        failures.length > 0 &&
+        failures.every(
+          (n) =>
+            results[n] &&
+            results[n].error &&
+            (results[n].error.indexOf('não conectada') !== -1 ||
+              results[n].error.indexOf('REDE_NAO_CONECTADA') !== -1),
+        )
       if (noneConnected) {
         // Fallback: igual ao comportamento manual de antes — vira 'pronta'.
         promoteToReady(app, pub, 'Nenhuma das redes escolhidas está conectada ao app.')
