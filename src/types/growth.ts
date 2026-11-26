@@ -76,6 +76,8 @@ export interface PublishNetworkResult {
   status: 'publicada' | 'falha'
   post_id?: string
   error?: string
+  /** Aviso de degradação (ex.: carrossel publicou só a 1ª imagem). */
+  warning?: string
 }
 
 export interface PublicationRecord {
@@ -87,6 +89,8 @@ export interface PublicationRecord {
   networks: SocialNetwork[]
   status: PublicationStatus
   image_url?: string
+  /** Mídia anexada: nomes de arquivo no campo file 'media' do PocketBase. */
+  media?: string[]
   notified?: boolean
   publish_results?: Partial<Record<SocialNetwork, PublishNetworkResult>> | null
   created: string

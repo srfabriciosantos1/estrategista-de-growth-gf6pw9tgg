@@ -15,10 +15,13 @@ import {
 import { Card, CardContent } from '@/components/ui/card'
 import { StatusPill } from '@/components/StatusPill'
 import { cn } from '@/lib/utils'
-import { NETWORKS, NETWORK_LABELS } from '@/lib/networks'
+import { NETWORKS, NETWORK_LABELS, MANUAL_NETWORKS } from '@/lib/networks'
 import { NETWORK_ICONS } from '@/lib/networkIcons'
 import type { DashboardData } from '@/hooks/useDashboardKpis'
 import type { PublicationRecord } from '@/types/growth'
+import { MediaThumbStrip, MediaBadge } from '@/components/publications/MediaThumbStrip'
+import { Download } from 'lucide-react'
+import { publicationFileUrl, isSavedVideoFilename } from '@/lib/publicationMedia'
 
 const SideCard = ({
   title,
@@ -98,29 +101,53 @@ export function UpcomingPublications({ publications }: { publications: Publicati
         <p className="text-xs text-slate-500">Nenhuma publicação agendada. Agende na Agenda.</p>
       ) : (
         <ul className="space-y-2.5">
-          {upcoming.map((p, i) => (
-            <li key={p.id} className="rounded-lg border border-slate-800 bg-slate-950/50 p-2.5">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <StatusPill status={p.status} />
-                {i === 0 && nearestMs > 0 && (
-                  <span
-                    className="font-mono text-xs font-bold text-cyan-300 tabular-nums"
-                    aria-label="Contagem regressiva para a publicação mais próxima"
-                  >
-                    {formatCountdown(nearestMs)}
-                  </span>
+          {upcoming.map((p, i) => {
+            const media = p.media || []
+            const hasVideo = media.some(isSavedVideoFilename)
+            const manualNets = p.networks.filter((n) => MANUAL_NETWORKS.includes(n))
+            return (
+              <li key={p.id} className="rounded-lg border border-slate-800 bg-slate-950/50 p-2.5">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <StatusPill status={p.status} />
+                    <MediaBadge count={media.length} hasVideo={hasVideo} />
+                  </div>
+                  {i === 0 && nearestMs > 0 && (
+                    <span
+                      className="font-mono text-xs font-bold text-cyan-300 tabular-nums"
+                      aria-label="Contagem regressiva para a publicação mais próxima"
+                    >
+                      {formatCountdown(nearestMs)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-300 line-clamp-2 mb-1">{p.caption}</p>
+                {media.length > 0 && (
+                  <MediaThumbStrip recordId={p.id} filenames={media} className="mb-1.5" />
                 )}
-              </div>
-              <p className="text-xs text-slate-300 line-clamp-2 mb-1">{p.caption}</p>
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  {fmtDateTime(p.scheduled_date)}
-                </span>
-                <NetIcons networks={p.networks} />
-              </div>
-            </li>
-          ))}
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    {fmtDateTime(p.scheduled_date)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    {manualNets.length > 0 && media.length > 0 && (
+                      <a
+                        href={publicationFileUrl(p.id, media[0])}
+                        download={media[0]}
+                        className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300"
+                        title="Baixar a mídia para publicar manualmente na rede"
+                      >
+                        <Download className="w-3 h-3" />
+                        Baixar
+                      </a>
+                    )}
+                    <NetIcons networks={p.networks} />
+                  </span>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
     </SideCard>

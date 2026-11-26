@@ -27,6 +27,65 @@
 cronAdd('autopublish_publications', '*/2 * * * *', () => {
   const TOOLKITS = { instagram: 'instagram', facebook: 'facebook', linkedin: 'linkedin' }
 
+  // URL pública do backend (os conectores precisam baixar a mídia por HTTPS).
+  // Sobrescrevível por variável de ambiente (set_env no painel).
+  const PUBLIC_BASE =
+    ($os.getenv('PUBLICATION_MEDIA_BASE_URL') || '').replace(/\/+$/, '') ||
+    'https://estrategista-de-growth-b4ee1.shrd01.internal.goskip.dev'
+
+  const isVideoName = (name) => typeof name === 'string' && /\.mp4$/i.test(name)
+
+  // Avisos guardados no registro (ex.: 'carrossel não suportado...').
+  const parseWarnings = (warn) => {
+    try {
+      const list = typeof warn === 'string' ? (warn ? JSON.parse(warn) : []) : warn
+      return Array.isArray(list) ? list.map(String) : []
+    } catch (_) {
+      return []
+    }
+  }
+
+  // Nomes de arquivo do campo file 'media' da publicação.
+  const mediaFiles = (pub) => {
+    const raw = pub.get('media')
+    if (!Array.isArray(raw)) return []
+    return raw.filter((m) => typeof m === 'string' && m.length > 0)
+  }
+
+  // URL pública de um arquivo salvo (API de files do PocketBase).
+  const mediaUrl = (pub, name) =>
+    PUBLIC_BASE + '/api/files/publications/' + pub.id + '/' + encodeURIComponent(name)
+
+  // Limite e regra por rede: carrossel de fotos OU 1 vídeo (mutuamente
+  // exclusivos, como no Instagram). Retorna metadados para cada rede decidir.
+  const mediaPlan = (pub, maxImages) => {
+    const files = mediaFiles(pub)
+    if (files.length === 0) return { mode: 'none', files: [], warnings: [] }
+    const warnings = []
+    if (isVideoName(files[0])) {
+      const videos = files.filter(isVideoName)
+      if (videos.length > 1) {
+        warnings.push('vários vídeos anexados — publicado apenas o primeiro')
+      }
+      return { mode: 'video', files: [files[0]], warnings }
+    }
+    let images = files.filter((f) => !isVideoName(f))
+    if (files.some(isVideoName)) {
+      warnings.push('vídeo e fotos juntos não são suportados — publicadas apenas as fotos')
+    }
+    if (images.length > maxImages) {
+      warnings.push(
+        'carrossel limitado a ' +
+          maxImages +
+          ' fotos nesta rede — publicadas as ' +
+          maxImages +
+          ' primeiras',
+      )
+      images = images.slice(0, maxImages)
+    }
+    return { mode: images.length > 1 ? 'carousel' : 'single', files: images, warnings }
+  }
+
   // Redes manuais (sem conector na plataforma): nunca publicam via API.
   const MANUAL_NETWORKS = { tiktok: 'TikTok', youtube: 'YouTube', x: 'X' }
   const LABELS = {
@@ -137,9 +196,59 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
   // Instagram: 2 passos — cria o container de mídia e publica (a tool de
   // publish já faz o polling até FINISHED).
   const publishInstagram = (user, pub, igUserId) => {
-    const args = { ig_user_id: igUserId, caption: pub.getString('caption') }
-    const imageUrl = pub.getString('image_url')
-    if (imageUrl) args.image_url = imageUrl
+    const caption = pub.getString('caption')
+    const plan = mediaPlan(pub, 10)
+
+    // Carrossel de fotos (2..10 imagens) usa o endpoint de carousel.
+    if (plan.mode === 'carousel') {
+      const created = runConnector(user, 'INSTAGRAM_CREATE_CAROUSEL_CONTAINER', {
+        ig_user_id: igUserId,
+        caption: caption,
+        child_image_urls: plan.files.map((f) => mediaUrl(pub, f)),
+        share_to_feed: true,
+      })
+      if (!created.ok) {
+        return { ok: false, error: 'Falha ao criar o carrossel do Instagram: ' + created.error }
+      }
+      const inner = unwrap(created.data)
+      const creationId = inner.creation_id || inner.id || ''
+      if (!creationId) {
+        return { ok: false, error: 'Instagram não devolveu o ID do container do carrossel.' }
+      }
+      const published = runConnector(user, 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH', {
+        ig_user_id: igUserId,
+        creation_id: String(creationId),
+      })
+      if (!published.ok) {
+        return {
+          ok: false,
+          error: 'Falha ao publicar o carrossel no Instagram: ' + published.error,
+        }
+      }
+      const pubInner = unwrap(published.data)
+      return {
+        ok: true,
+        post_id: String(pubInner.media_id || pubInner.id || ''),
+        external_id: igUserId,
+        warn: plan.warnings,
+      }
+    }
+
+    const args = { ig_user_id: igUserId, caption: caption }
+    if (plan.mode === 'video') {
+      // Vídeo no Instagram exige formato de Reel — se a API recusar, a pílula
+      // de erro por rede mostra o motivo.
+      args.video_url = mediaUrl(pub, plan.files[0])
+      args.media_type = 'REELS'
+    } else {
+      const imageUrl = pub.getString('image_url')
+      if (plan.mode === 'single') {
+        args.image_url = mediaUrl(pub, plan.files[0])
+      } else if (imageUrl) {
+        args.image_url = imageUrl
+      }
+    }
+    const allWarnings = plan.warnings.slice()
 
     const created = runConnector(user, 'INSTAGRAM_POST_IG_USER_MEDIA', args)
     if (!created.ok) {
@@ -159,7 +268,7 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
     }
     const pubInner = unwrap(published.data)
     const postId = pubInner.media_id || pubInner.id || ''
-    return { ok: true, post_id: String(postId || ''), external_id: igUserId }
+    return { ok: true, post_id: String(postId || ''), external_id: igUserId, warn: allWarnings }
   }
 
   // Facebook: publica na Página (não no perfil pessoal). Pega a primeira Página
@@ -189,7 +298,47 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
 
   const publishFacebook = (user, pub, pageId) => {
     const caption = pub.getString('caption')
-    const imageUrl = pub.getString('image_url')
+    const plan = mediaPlan(pub, 10)
+
+    // Carrossel de fotos: ação dedicada de múltiplas fotos (2..10).
+    if (plan.mode === 'carousel') {
+      const result = runConnector(user, 'FACEBOOK_CREATE_MULTI_PHOTO_POST', {
+        page_id: pageId,
+        photo_urls: plan.files.map((f) => mediaUrl(pub, f)),
+        message: caption,
+      })
+      if (!result.ok) {
+        return { ok: false, error: 'Falha ao publicar o carrossel no Facebook: ' + result.error }
+      }
+      const data = unwrap(result.data)
+      return {
+        ok: true,
+        post_id: String(data.post_id || data.id || ''),
+        external_id: pageId,
+        warn: plan.warnings,
+      }
+    }
+
+    // Vídeo: ação dedicada de vídeo com file_url público.
+    if (plan.mode === 'video') {
+      const result = runConnector(user, 'FACEBOOK_CREATE_VIDEO_POST', {
+        page_id: pageId,
+        file_url: mediaUrl(pub, plan.files[0]),
+        description: caption,
+      })
+      if (!result.ok)
+        return { ok: false, error: 'Falha ao publicar o vídeo no Facebook: ' + result.error }
+      const data = unwrap(result.data)
+      return {
+        ok: true,
+        post_id: String(data.post_id || data.id || ''),
+        external_id: pageId,
+        warn: plan.warnings,
+      }
+    }
+
+    const imageUrl =
+      plan.mode === 'single' ? mediaUrl(pub, plan.files[0]) : pub.getString('image_url')
     const result = imageUrl
       ? runConnector(user, 'FACEBOOK_CREATE_PHOTO_POST', {
           page_id: pageId,
@@ -219,50 +368,118 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
     return { error: 'LinkedIn não devolveu o identificador do perfil conectado.' }
   }
 
+  // LinkedIn: a API só aceita UM upload de imagem por post — carrossel não é
+  // suportado pela integração. Degrada com aviso honesto (publica a 1ª foto).
+  const linkedinUploadImage = (user, authorUrn, sourceUrl) => {
+    const init = runConnector(user, 'LINKEDIN_INITIALIZE_IMAGE_UPLOAD', { owner: authorUrn })
+    if (!init.ok) {
+      return { error: 'Falha ao iniciar upload de imagem no LinkedIn: ' + init.error }
+    }
+    const initInner = unwrap(init.data)
+    const uploadUrl = initInner.upload_url || initInner.uploadUrl || ''
+    const assetUrn = initInner.urn || initInner.asset_urn || initInner.image || ''
+    if (!uploadUrl || !assetUrn) {
+      return {
+        error:
+          'LinkedIn não devolveu URL de upload/URN da imagem (recebido: ' +
+          Object.keys(initInner).join(', ') +
+          ').',
+      }
+    }
+    try {
+      const image = $http.send({ url: sourceUrl, method: 'GET' })
+      $http.send({
+        url: uploadUrl,
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: image.body,
+      })
+    } catch (upErr) {
+      return { error: 'Falha ao enviar a imagem para o LinkedIn: ' + upErr.message }
+    }
+    return { assetUrn: String(assetUrn) }
+  }
+
   const publishLinkedin = (user, pub, authorUrn) => {
     const caption = pub.getString('caption')
-    const imageUrl = pub.getString('image_url')
+    const plan = mediaPlan(pub, 1)
 
-    if (imageUrl) {
-      // 3 passos: inicia o upload, envia a imagem na URL pré-assinada e cria o
-      // post com o asset (upload binário via $http.send).
-      const init = runConnector(user, 'LINKEDIN_INITIALIZE_IMAGE_UPLOAD', { owner: authorUrn })
-      if (!init.ok) {
-        return { ok: false, error: 'Falha ao iniciar upload de imagem no LinkedIn: ' + init.error }
-      }
-      const initInner = unwrap(init.data)
-      const uploadUrl = initInner.upload_url || initInner.uploadUrl || ''
-      const assetUrn = initInner.urn || initInner.asset_urn || initInner.image || ''
-      if (!uploadUrl || !assetUrn) {
+    // Vídeo: upload via LINKEDIN_UPLOAD_VIDEO (url) + post com o video_urn.
+    if (plan.mode === 'video') {
+      const up = runConnector(user, 'LINKEDIN_UPLOAD_VIDEO', {
+        video_url: mediaUrl(pub, plan.files[0]),
+      })
+      if (!up.ok)
+        return { ok: false, error: 'Falha ao enviar o vídeo para o LinkedIn: ' + up.error }
+      const upInner = unwrap(up.data)
+      const videoUrn = upInner.video_urn || upInner.urn || upInner.id || ''
+      if (!videoUrn) {
         return {
           ok: false,
           error:
-            'LinkedIn não devolveu URL de upload/URN da imagem (recebido: ' +
-            Object.keys(initInner).join(', ') +
+            'LinkedIn não devolveu o URN do vídeo (recebido: ' +
+            Object.keys(upInner).join(', ') +
             ').',
         }
       }
-      try {
-        const image = $http.send({ url: imageUrl, method: 'GET' })
-        $http.send({
-          url: uploadUrl,
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/octet-stream' },
-          body: image.body,
-        })
-      } catch (upErr) {
-        return { ok: false, error: 'Falha ao enviar a imagem para o LinkedIn: ' + upErr.message }
+      const r = runConnector(user, 'LINKEDIN_CREATE_VIDEO_POST', {
+        video_urn: String(videoUrn),
+        commentary: caption,
+        visibility: 'PUBLIC',
+      })
+      if (!r.ok) return { ok: false, error: 'Falha ao publicar o vídeo no LinkedIn: ' + r.error }
+      const data = unwrap(r.data)
+      return {
+        ok: true,
+        post_id: String(data.post_id || data.id || data.urn || ''),
+        external_id: authorUrn,
+        warn: plan.warnings,
       }
+    }
+
+    if (plan.mode === 'single' || plan.mode === 'carousel') {
+      const warnings =
+        plan.mode === 'carousel'
+          ? [
+              'carrossel não suportado pela integração do LinkedIn — publicada a primeira imagem',
+            ].concat(plan.warnings)
+          : plan.warnings
+      const first = plan.files[0]
+      const uploaded = linkedinUploadImage(user, authorUrn, mediaUrl(pub, first))
+      if (uploaded.error) return { ok: false, error: uploaded.error }
       const r = runConnector(user, 'LINKEDIN_CREATE_LINKED_IN_POST', {
         author: authorUrn,
         commentary: caption,
-        images: [String(assetUrn)],
+        images: [uploaded.assetUrn],
         visibility: 'PUBLIC',
       })
       if (!r.ok) return { ok: false, error: 'Falha ao publicar no LinkedIn: ' + r.error }
       const data = unwrap(r.data)
-      const postId = data.post_id || data.id || data.urn || ''
-      return { ok: true, post_id: String(postId || ''), external_id: authorUrn }
+      return {
+        ok: true,
+        post_id: String(data.post_id || data.id || data.urn || ''),
+        external_id: authorUrn,
+        warn: warnings,
+      }
+    }
+
+    const imageUrl = pub.getString('image_url')
+    if (imageUrl) {
+      const uploaded = linkedinUploadImage(user, authorUrn, imageUrl)
+      if (uploaded.error) return { ok: false, error: uploaded.error }
+      const r = runConnector(user, 'LINKEDIN_CREATE_LINKED_IN_POST', {
+        author: authorUrn,
+        commentary: caption,
+        images: [uploaded.assetUrn],
+        visibility: 'PUBLIC',
+      })
+      if (!r.ok) return { ok: false, error: 'Falha ao publicar no LinkedIn: ' + r.error }
+      const data = unwrap(r.data)
+      return {
+        ok: true,
+        post_id: String(data.post_id || data.id || data.urn || ''),
+        external_id: authorUrn,
+      }
     }
 
     const r = runConnector(user, 'LINKEDIN_CREATE_LINKED_IN_POST', {
@@ -374,7 +591,13 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
       }
       const outcome = publishToNetwork(user, pub, network)
       if (outcome.ok) {
-        results[network] = { status: 'publicada', post_id: outcome.post_id || '' }
+        const w = Array.isArray(outcome.warn)
+          ? outcome.warn
+          : parseWarnings(pub.getString('media_warnings'))
+        results[network] =
+          w.length > 0
+            ? { status: 'publicada', post_id: outcome.post_id || '', warning: w[0] }
+            : { status: 'publicada', post_id: outcome.post_id || '' }
         publishedCount++
       } else {
         results[network] = { status: 'falha', error: outcome.error }

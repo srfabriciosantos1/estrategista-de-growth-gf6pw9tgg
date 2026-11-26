@@ -50,6 +50,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { PublicationMediaPicker } from '@/components/publications/PublicationMediaPicker'
+import { MediaThumbStrip, MediaBadge } from '@/components/publications/MediaThumbStrip'
+import { Download } from 'lucide-react'
+import { publicationFileUrl, type MediaFileInput } from '@/lib/publicationMedia'
 
 export default function SchedulePage() {
   const [publications, setPublications] = useState<PublicationRecord[]>([])
@@ -67,6 +71,7 @@ export default function SchedulePage() {
     'linkedin',
   ])
   const [selectedStrategyId, setSelectedStrategyId] = useState<string>('')
+  const [mediaFiles, setMediaFiles] = useState<MediaFileInput[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Redes manuais escolhidas (TikTok/YouTube/X): geram o lembrete no formulário
@@ -145,6 +150,7 @@ export default function SchedulePage() {
         scheduled_date: isoString,
         networks: selectedNetworks,
         strategy_id: selectedStrategyId || undefined,
+        media: mediaFiles,
       })
 
       if (created.status === 'pronta') {
@@ -159,6 +165,7 @@ export default function SchedulePage() {
 
       setModalOpen(false)
       setCaption('')
+      setMediaFiles([])
       loadData()
     } catch (err: any) {
       toast.error(err.message || 'Erro ao agendar publicação.')
@@ -276,6 +283,9 @@ export default function SchedulePage() {
             const pubDate = new Date(pub.scheduled_date)
             const isReady = pub.status === 'pronta'
             const isPublished = pub.status === 'publicada'
+            const media = pub.media || []
+            const hasVideoMedia = media.some((f) => /\.mp4$/i.test(f))
+            const hasManualNet = pub.networks.some((n) => MANUAL_LIST.includes(n))
 
             return (
               <Card
@@ -328,6 +338,25 @@ export default function SchedulePage() {
                         {pub.caption}
                       </p>
 
+                      {media.length > 0 && (
+                        <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                          <MediaThumbStrip recordId={pub.id} filenames={media} />
+                          <MediaBadge count={media.length} hasVideo={hasVideoMedia} />
+                          {/* Redes manuais: baixe a mídia para subir por lá. */}
+                          {hasManualNet && (
+                            <a
+                              href={publicationFileUrl(pub.id, media[0])}
+                              download={media[0]}
+                              className="inline-flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 underline underline-offset-2"
+                              title="Baixar a mídia para publicar manualmente na rede"
+                            >
+                              <Download className="w-3 h-3" />
+                              Baixar mídia
+                            </a>
+                          )}
+                        </div>
+                      )}
+
                       {pub.publish_results && Object.keys(pub.publish_results).length > 0 && (
                         <div className="flex flex-wrap gap-1.5 pt-0.5">
                           {Object.entries(pub.publish_results).map(([net, res]) => (
@@ -338,11 +367,17 @@ export default function SchedulePage() {
                                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                                   : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                               }`}
-                              title={res.error || (res.post_id ? `ID: ${res.post_id}` : '')}
+                              title={
+                                res.error ||
+                                res.warning ||
+                                (res.post_id ? `ID: ${res.post_id}` : '')
+                              }
                             >
                               {renderNetworkIcon(net as SocialNetwork)}
                               {res.status === 'publicada'
-                                ? 'Publicada'
+                                ? res.warning
+                                  ? 'Publicada (com aviso)'
+                                  : 'Publicada'
                                 : res.error
                                   ? res.error.length > 40
                                     ? `${res.error.slice(0, 40)}…`
@@ -515,6 +550,8 @@ export default function SchedulePage() {
                 required
               />
             </div>
+
+            <PublicationMediaPicker value={mediaFiles} onChange={setMediaFiles} />
 
             <DialogFooter className="pt-2">
               <Button
