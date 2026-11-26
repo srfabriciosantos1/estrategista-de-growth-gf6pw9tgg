@@ -23,7 +23,7 @@ export interface MetricsSyncResponse {
 
 /** Dispara a sincronização sob demanda (botão "sincronizar agora"). */
 export async function syncMetricsNow(): Promise<MetricsSyncResponse> {
-  return await pb.send<MetricsSyncResponse>('/api/backend/v1/metrics/sync', {
+  return await pb.send<MetricsSyncResponse>('/backend/v1/metrics/sync', {
     method: 'POST',
   })
 }
