@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-26T08:34:25.682Z",
+  "generatedAt": "2026-11-26T10:36:31.202Z",
   "collections": [
     {
       "name": "users",
@@ -322,11 +322,24 @@
           "type": "file",
           "required": false,
           "system": false
+        },
+        {
+          "name": "test",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "test_verified",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_publications_user_date ON publications (user_id, scheduled_date)",
-        "CREATE INDEX idx_publications_status ON publications (status)"
+        "CREATE INDEX idx_publications_status ON publications (status)",
+        "CREATE INDEX `idx_publications_test` ON `publications` (test)"
       ]
     },
     {

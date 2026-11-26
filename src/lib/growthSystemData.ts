@@ -46,7 +46,7 @@ export function buildIdentity(): DossierIdentity[] {
       title: 'História real — números da operação',
       status: 'confirmado',
       content:
-        'Faturamento histórico: R$ 2.400,40. Produtos: Curso MAPA R$ 197 (3 vendas), Jornada Maestria Conjugal R$ 497 (3 casais), Mentoria Maestria Conjugal R$ 1.957 (0 vendas), Ebook A.R.M.A.S. R$ 19,90 (16 vendas), Desafio 33D R$ 49,90 (volume não confirmado). Baseline: Instagram 256, YouTube 199, TikTok 1.229, WhatsApp 20, e-mail 0. Capital: R$ 1.000 (contradição com trecho de R$ 0 — a confirmar). Capacidade: 20h/semana do expert.',
+        'Faturamento histórico: R$ 2.400,40. Produtos: Curso MAPA R$ 197 (3 vendas), Jornada Maestria Conjugal R$ 497 (3 casais), Mentoria Maestria Conjugal R$ 1.957 (0 vendas), Ebook A.R.M.A.S. R$ 19,90 (16 vendas), Desafio 33D R$ 49,90 (volume não confirmado). Baseline: Instagram 256, YouTube 199, TikTok 1.229, WhatsApp 20, e-mail 0. Capital: R$ 1.000 (confirmado pelo proprietário). Capacidade: 20h/semana do expert.',
     },
     {
       title: 'História real — calendário e oferta vigente',
@@ -62,9 +62,9 @@ export function buildIdentity(): DossierIdentity[] {
     },
     {
       title: 'Meta de R$ 1 milhão por mês',
-      status: 'a_confirmar',
+      status: 'confirmado',
       content:
-        'A meta aparece como faturamento bruto em um trecho e como lucro líquido em outro — contradição registrada. Tratada como CENÁRIO (conservador/moderado/agressivo) com premissas explícitas; NUNCA como previsão garantida.',
+        'Decisão do proprietário: a meta de R$ 1 milhão mensais é de FATURAMENTO BRUTO (receita, antes de custos) — não lucro líquido. Continua sendo CENÁRIO de longo prazo com premissas explícitas (conservador/moderado/agressivo); NUNCA previsão garantida.',
     },
   ]
 }
@@ -254,16 +254,12 @@ export const DIMENSIONS: MaturityDimension[] = [
     name: 'Saúde financeira',
     score: 2,
     evidence:
-      'Faturamento histórico real: R$ 2.400,40; capital disponível contraditório (R$ 1.000 × R$ 0, pendência registrada); sem P&L por produto.',
+      'Faturamento histórico real: R$ 2.400,40; capital disponível confirmado em R$ 1.000 (decisão do proprietário); sem P&L por produto.',
     bottlenecks: [
-      {
-        text: 'Capital disponível contraditório na transcrição (R$ 1.000 × R$ 0) — a confirmar.',
-        kind: 'comprovado',
-      },
       { text: 'Sem P&L por produto; ticket médio desconhecido.', kind: 'comprovado' },
       {
-        text: 'Meta de R$ 1 mi/mês contraditória (faturamento × lucro) — CENÁRIO, nunca previsão.',
-        kind: 'risco_potencial',
+        text: 'Meta de R$ 1 mi/mês definida como FATURAMENTO BRUTO (decisão do proprietário) — CENÁRIO, nunca previsão.',
+        kind: 'comprovado',
       },
     ],
   },
@@ -566,7 +562,7 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'Agressivo',
     premise:
-      'Cenário de referência para a meta de R$ 1 milhão mensais — contradição faturamento × lucro pendente de confirmação; CENÁRIO, não previsão.',
+      'Cenário de referência para a meta de R$ 1 milhão mensais de FATURAMENTO BRUTO (decisão do proprietário); CENÁRIO, não previsão.',
     assumptions: [
       'Volume de clientes/mês: a definir em função do ticket',
       'Ticket médio: a definir (possível degrau premium — plano futuro)',
@@ -578,7 +574,7 @@ export const SCENARIOS: Scenario[] = [
 ]
 
 export const GOAL_NOTE =
-  'A meta de R$ 1 milhão mensais aparece na transcrição como FATURAMENTO BRUTO em um trecho e como LUCRO LÍQUIDO em outro — contradição registrada na Matriz e em Lacunas, pendente de confirmação do proprietário. Até lá, é tratada como CENÁRIO de longo prazo, nunca previsão garantida; todas as premissas seguem "a definir" até que preços, custos e margens reais sejam confirmados.'
+  'Decisão do proprietário: a meta de R$ 1 milhão mensais é de FATURAMENTO BRUTO (receita, antes de custos) — não lucro líquido. Continua sendo CENÁRIO de longo prazo, nunca previsão garantida; as premissas seguem "a definir" até que preços, custos e margens reais sejam confirmados.'
 
 // ---------------------------------------------------------------------------
 // 5. Plano de Execução — 4 fases

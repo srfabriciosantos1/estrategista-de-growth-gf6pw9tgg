@@ -17,8 +17,11 @@
 // IMPORTANTE (plataforma): callbacks de cron/roda rodam em pool separado —
 // TODA a lógica vive dentro do próprio callback, duplicada entre cron e rota.
 
-// ============================ CRON A CADA 6 HORAS ============================
-cronAdd('metrics_sync', '17 */6 * * *', () => {
+// ============================ CRON A CADA HORA ============================
+// Frequência elevada (era 6h): os Relatórios/Dashboard mostram dados do dia
+// sem o usuário clicar em "Sincronizar agora". O custo é proporcional ao
+// número de usuários com IG/FB conectados (chamadas de conector por hora).
+cronAdd('metrics_sync', '23 * * * *', () => {
   const app = $app
 
   const num = (v) => {

@@ -54,6 +54,8 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { RefreshCw, Loader2 } from 'lucide-react'
 import { syncMetricsNow, summarizeSyncResults } from '@/services/metricsSync'
+import { useRealtime } from '@/hooks/use-realtime'
+import { MetricRecord as MetricModel } from '@/types/growth'
 
 export default function ReportsPage() {
   const { toast } = useToast()
@@ -130,6 +132,27 @@ export default function ReportsPage() {
     loadAll()
   }, [])
 
+  // Atualização AUTOMÁTICA: quando o cron de métricas (a cada hora) gravar um
+  // novo registro, a página reflete na hora — sem clicar em "Sincronizar agora".
+  useRealtime<MetricModel>('metrics', () => {
+    loadAll()
+  })
+  useRealtime<NotificationRecord>('notifications', () => {
+    loadAll()
+  })
+
+  // Primeira visita sem dados: dispara a sincronização sozinho (o cron horário
+  // cobre o resto; isso só cobre o caso "cadastrei a conexão agora").
+  const autoSyncTried = React.useRef(false)
+  useEffect(() => {
+    if (autoSyncTried.current) return
+    if (metrics.length === 0 && !syncing) {
+      autoSyncTried.current = true
+      handleSyncNow()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metrics.length])
+
   const handleCreateMetric = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSavingMetric(true)
@@ -187,7 +210,8 @@ export default function ReportsPage() {
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
             Acompanhe o crescimento da audiência por rede, o progresso das etapas e os alertas do
-            sistema.
+            sistema. As métricas das redes integradas (Instagram/Facebook) são sincronizadas
+            automaticamente a cada hora pelo servidor — esta página se atualiza sozinha.
           </p>
         </div>
 

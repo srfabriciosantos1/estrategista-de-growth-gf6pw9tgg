@@ -44,12 +44,13 @@ export async function upsertSocialProfile(data: {
   return created as unknown as SocialProfileRecord
 }
 
-// Metrics
+// Metrics — últimos 120 registros bastam para o histórico da tela (a página
+// agrega o mais recente por rede; carregar tudo pesava a abertura).
 export async function listMetrics(): Promise<MetricRecord[]> {
-  const records = await pb.collection('metrics').getFullList({
+  const records = await pb.collection('metrics').getList(1, 120, {
     sort: '-created',
   })
-  return records as unknown as MetricRecord[]
+  return records.items as unknown as MetricRecord[]
 }
 
 export async function createMetric(data: {
@@ -72,10 +73,11 @@ export async function createMetric(data: {
 
 // Notifications
 export async function listNotifications(): Promise<NotificationRecord[]> {
-  const records = await pb.collection('notifications').getFullList({
+  // Os avisos mais recentes bastam para o feed da tela (50 itens).
+  const records = await pb.collection('notifications').getList(1, 50, {
     sort: '-created',
   })
-  return records as unknown as NotificationRecord[]
+  return records.items as unknown as NotificationRecord[]
 }
 
 export async function markNotificationAsRead(id: string): Promise<void> {
