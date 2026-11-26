@@ -705,8 +705,10 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
     )
   }
 
+  // O callback do cron NÃO recebe 'app': dentro dele o banco é o global $app
+  // (os helpers acima recebem o objeto por parâmetro — esses estão corretos).
   try {
-    const due = app.findRecordsByFilter(
+    const due = $app.findRecordsByFilter(
       'publications',
       'status = "agendada" && scheduled_date <= @now',
       'scheduled_date',
@@ -719,7 +721,7 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
 
     for (const pub of due) {
       try {
-        processPublication(app, pub)
+        processPublication($app, pub)
       } catch (err) {
         console.error('autopublish: erro ao processar ' + pub.id, err && err.message)
       }

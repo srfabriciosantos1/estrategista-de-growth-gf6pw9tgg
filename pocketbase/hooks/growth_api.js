@@ -142,15 +142,15 @@ routerAdd(
 
       // Find scheduled publications whose scheduled_date <= now
       const filter = `user_id = "${userId}" && status = "agendada" && scheduled_date <= "${nowIso}"`
-      const pendingPubs = app.findRecordsByFilter('publications', filter, 'scheduled_date', 50, 0)
+      const pendingPubs = e.app.findRecordsByFilter('publications', filter, 'scheduled_date', 50, 0)
 
-      const notificationsCol = app.findCollectionByNameOrId('notifications')
+      const notificationsCol = e.app.findCollectionByNameOrId('notifications')
       let updatedCount = 0
 
       for (const pub of pendingPubs) {
         pub.set('status', 'pronta')
         pub.set('notified', true)
-        app.save(pub)
+        e.app.save(pub)
         updatedCount++
 
         // Create notification
@@ -165,7 +165,7 @@ routerAdd(
         notif.set('type', 'publication')
         notif.set('read', false)
         notif.set('link', '/agenda')
-        app.save(notif)
+        e.app.save(notif)
       }
 
       return e.json(200, { updated: updatedCount })

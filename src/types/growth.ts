@@ -78,6 +78,8 @@ export interface PublishNetworkResult {
   error?: string
   /** Aviso de degradação (ex.: carrossel publicou só a 1ª imagem). */
   warning?: string
+  /** Marcado quando a publicação foi feita manualmente pelo usuário. */
+  manual?: boolean
 }
 
 export interface PublicationRecord {

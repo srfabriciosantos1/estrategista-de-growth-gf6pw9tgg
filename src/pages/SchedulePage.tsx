@@ -8,7 +8,12 @@ import {
   syncPendingPublications,
 } from '@/services/publications'
 import { listStrategies } from '@/services/strategies'
-import { PublicationRecord, StrategyRecord, SocialNetwork } from '@/types/growth'
+import {
+  PublicationRecord,
+  PublishNetworkResult,
+  StrategyRecord,
+  SocialNetwork,
+} from '@/types/growth'
 import { StatusPill } from '@/components/StatusPill'
 import {
   NETWORKS,
@@ -213,7 +218,18 @@ export default function SchedulePage() {
 
   const handleMarkAsPublished = async (pub: PublicationRecord) => {
     try {
-      await updatePublication(pub.id, { status: 'publicada' })
+      // Marcação manual: publica "fora do app" (ex.: o usuário subiu à mão).
+      // Grava o resultado por rede e notifica — status 'publicada' sem
+      // publish_results preenchido nunca é um estado válido.
+      const results: Partial<Record<SocialNetwork, PublishNetworkResult>> = {}
+      for (const net of pub.networks) {
+        results[net] = { status: 'publicada', manual: true }
+      }
+      await updatePublication(pub.id, {
+        status: 'publicada',
+        publish_results: results,
+        notified: true,
+      })
       toast.success('Publicação marcada como publicada na rede!')
       loadData()
     } catch {
