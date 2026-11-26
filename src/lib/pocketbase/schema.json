@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-26T00:02:22.917Z",
+  "generatedAt": "2026-11-26T00:52:25.255Z",
   "collections": [
     {
       "name": "users",
@@ -960,6 +960,120 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_growth_gaps_user ON growth_gaps (user_id, resolved)"]
+    },
+    {
+      "name": "post_ideas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user_id = @request.auth.id",
+        "view": "@request.auth.id != '' && user_id = @request.auth.id",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && user_id = @request.auth.id",
+        "delete": "@request.auth.id != '' && user_id = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "reference_month",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "hook",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "caption",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cta",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "format",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["reels", "carrossel", "story", "live", "youtube", "tiktok", "post"]
+        },
+        {
+          "name": "networks",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content_pillar",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["autoridade", "conexao", "conversao", "prova_social", "educacao"]
+        },
+        {
+          "name": "product",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["sugerida", "aprovada", "descartada", "agendada"]
+        },
+        {
+          "name": "suggested_day",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "idea_order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_post_ideas_user_month ON post_ideas (user_id, reference_month)",
+        "CREATE INDEX idx_post_ideas_status ON post_ideas (status)",
+        "CREATE UNIQUE INDEX idx_post_ideas_unique_title ON post_ideas (user_id, reference_month, title)"
+      ]
     }
   ]
 }

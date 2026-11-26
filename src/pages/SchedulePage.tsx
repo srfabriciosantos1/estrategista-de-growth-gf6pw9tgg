@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   listPublications,
   createPublication,
@@ -50,12 +51,21 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { updatePostIdea } from '@/services/postIdeas'
 import { PublicationMediaPicker } from '@/components/publications/PublicationMediaPicker'
 import { MediaThumbStrip, MediaBadge } from '@/components/publications/MediaThumbStrip'
 import { Download } from 'lucide-react'
 import { publicationFileUrl, type MediaFileInput } from '@/lib/publicationMedia'
 
+export interface PostIdeaPrefill {
+  caption: string
+  networks?: SocialNetwork[]
+  title?: string
+  ideaId?: string
+}
+
 export default function SchedulePage() {
+  const location = useLocation()
   const [publications, setPublications] = useState<PublicationRecord[]>([])
   const [strategies, setStrategies] = useState<StrategyRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -73,6 +83,24 @@ export default function SchedulePage() {
   const [selectedStrategyId, setSelectedStrategyId] = useState<string>('')
   const [mediaFiles, setMediaFiles] = useState<MediaFileInput[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Ideia enviada pela tela "Ideias de Post" via router state: abre o diálogo
+  // já preenchido com a legenda (gancho + legenda + CTA), redes e tema.
+  const prefillIdea = useMemo(() => {
+    const state = location.state as { prefill?: PostIdeaPrefill } | null
+    return state?.prefill ?? null
+  }, [location.state])
+  const prefillAppliedRef = useRef(false)
+  useEffect(() => {
+    if (prefillIdea && !prefillAppliedRef.current) {
+      prefillAppliedRef.current = true
+      setCaption(prefillIdea.caption)
+      if (prefillIdea.networks?.length) {
+        setSelectedNetworks(prefillIdea.networks)
+      }
+      setModalOpen(true)
+    }
+  }, [prefillIdea])
 
   // Redes manuais escolhidas (TikTok/YouTube/X): geram o lembrete no formulário
   // e, no backend, nunca tentam publicação via API — viram 'pronta' + aviso.
@@ -152,6 +180,15 @@ export default function SchedulePage() {
         strategy_id: selectedStrategyId || undefined,
         media: mediaFiles,
       })
+
+      // Publicação criada a partir de uma ideia: marca a ideia como 'agendada'.
+      if (prefillIdea?.ideaId) {
+        try {
+          await updatePostIdea(prefillIdea.ideaId, { status: 'agendada' })
+        } catch {
+          /* a publicação já foi criada; falha aqui não desfaz o agendamento */
+        }
+      }
 
       if (created.status === 'pronta') {
         toast.info(
