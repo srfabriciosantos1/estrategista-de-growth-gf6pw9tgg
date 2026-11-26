@@ -144,16 +144,27 @@ routerAdd(
       const userId = e.auth?.id
       if (!userId) return e.json(401, { error: 'Autenticação necessária' })
 
-      const deadline = new Date(Date.now() - 5 * 60 * 1000).toISOString()
-
-      // Posts vencidos há >5 min que continuam 'agendada': o cron deveria já
-      // tê-los processado (ele roda a cada 2 min). Algo o impediu.
-      const filter = `user_id = "${userId}" && status = "agendada" && scheduled_date <= "${deadline}"`
+      // REGRA INEGOCIÁVEL: um post só sai de 'agendada' para 'pronta' quando
+      // now >= scheduled_date + 5 MINUTOS (vencido há mais de 5 min) e o cron
+      // não o processou. A janela de busca é deliberadamente MAIS ESTREITA
+      // (7 min) do que o limite de 5 min e, antes de promover, cada registro é
+      // re-checado em JS contra o seu próprio scheduled_date — nunca um post
+      // dentro do horário (nem 1 segundo antes) é promovido aqui.
+      const LIMIT_MS = 5 * 60 * 1000
+      const SEARCH_MS = 7 * 60 * 1000
+      const searchBefore = new Date(Date.now() - SEARCH_MS).toISOString()
+      const filter = `user_id = "${userId}" && status = "agendada" && scheduled_date <= "${searchBefore}"`
       const stuckPubs = e.app.findRecordsByFilter('publications', filter, 'scheduled_date', 50, 0)
+
+      const nowMs = Date.now()
+      const stuckPubsOk = stuckPubs.filter((p) => {
+        const sd = new Date(p.getString('scheduled_date')).getTime()
+        return !isNaN(sd) && nowMs >= sd + LIMIT_MS
+      })
 
       let updatedCount = 0
 
-      for (const pub of stuckPubs) {
+      for (const pub of stuckPubsOk) {
         const networkNames = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn' }
 
         // networks é multi-select (array); tolera string/JSON legado.

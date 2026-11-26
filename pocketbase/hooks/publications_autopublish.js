@@ -712,9 +712,19 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
   }
 
   // Fallback antigo: publica nada, marca 'pronta' e notifica (com a razão).
+  // REGRA INEGOCIÁVEL: nunca roda antes do scheduled_date (nem 1 segundo antes).
+  // A marca de autocura (SELFHEAL_MARK) entra em publish_results para que o
+  // próximo ciclo do cron consiga reprocessar um post roubado por um fallback
+  // antigo — a marca é sempre removida aqui ANTES do save (nunca um post
+  // 'pronta' recém-criado aqui é confundido com um roubado).
+  const SELFHEAL_MARK = 'O agendador automático não conseguiu processar este post a tempo.'
   const promoteToReady = (app, pub, reason) => {
     const userId = pub.getString('user_id')
     const caption = pub.getString('caption').slice(0, 45)
+    // Nunca um post antes do horário: se scheduled_date ainda não venceu, o
+    // post continua 'agendada' — nada aqui o promove.
+    const schedMs = new Date(pub.getString('scheduled_date')).getTime()
+    if (isNaN(schedMs) || Date.now() < schedMs) return
     pub.set('status', 'pronta')
     pub.set('notified', true)
     app.save(pub)
@@ -737,9 +747,9 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
       25,
       0,
     )
-    if (!due || due.length === 0) return
-
-    console.log('autopublish: ' + due.length + ' publicação(ões) vencida(s)')
+    if (due && due.length > 0) {
+      console.log('autopublish: ' + due.length + ' publicação(ões) vencida(s)')
+    }
 
     for (const pub of due) {
       try {
@@ -750,5 +760,43 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
     }
   } catch (err) {
     console.error('autopublish: erro no cron', err && err.message)
+  }
+
+  // AUTOCURA: posts roubados por um fallback antigo/fora do ar (promovidos a
+  // 'pronta' com o erro "não conseguiu processar a tempo" e sem tentativa real
+  // de publicação) voltam ao fluxo normal: o cron tenta publicá-los como se
+  // fossem um agendado vencido. Janela: scheduled_date dentro das últimas 12h —
+  // posts antigos não são reprocessados para sempre.
+  try {
+    const searchBefore = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString()
+    const stolen = $app.findRecordsByFilter(
+      'publications',
+      'status = "pronta" && scheduled_date >= "' + searchBefore + '"',
+      'scheduled_date',
+      10,
+      0,
+    )
+    for (const pub of stolen) {
+      try {
+        let raw = ''
+        try {
+          raw = pub.getString('publish_results') || ''
+        } catch (_) {
+          raw = ''
+        }
+        if (!raw || raw.indexOf(SELFHEAL_MARK) === -1) continue
+        const schedMs = new Date(pub.getString('scheduled_date')).getTime()
+        if (isNaN(schedMs) || Date.now() < schedMs) continue // nunca antes do horário
+        console.log('autopublish: autocurando post roubado ' + pub.id)
+        pub.set('status', 'agendada') // volta ao fluxo normal do cron
+        pub.set('publish_results', '') // limpa a marca ANTES de salvar
+        $app.save(pub)
+        processPublication($app, pub)
+      } catch (err) {
+        console.error('autopublish: erro na autocura de ' + pub.id, err && err.message)
+      }
+    }
+  } catch (err) {
+    console.error('autopublish: erro na autocura', err && err.message)
   }
 })
