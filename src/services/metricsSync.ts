@@ -1,8 +1,9 @@
 // Serviço de sincronização de métricas REAIS das redes conectadas
 // (Instagram/Facebook por API; LinkedIn/TikTok/YouTube/X continuam manuais).
 import pb from '@/lib/pocketbase/client'
-import { CONNECTED_NETWORKS, type SocialNetwork } from '@/types/growth'
+import type { SocialNetwork } from '@/types/growth'
 import type { MetricRecord } from '@/types/growth'
+import { NETWORK_LABELS } from '@/lib/networks'
 
 export interface SyncNetworkResult {
   network: SocialNetwork
@@ -58,4 +59,29 @@ export const NETWORK_STATE_TEXT: Record<NetworkMetricState, string> = {
   connected_no_data: 'conectada — sincronize para trazer os dados',
   data: 'dados reais sincronizados',
   manual: 'métricas lançadas manualmente',
+}
+
+/**
+ * Resume a resposta do endpoint de sincronização em duas mensagens curtas
+ * (uma com o que veio, outra com o que falhou) para os toasts das telas.
+ */
+export function summarizeSyncResults(results: SyncNetworkResult[]): {
+  okText?: string
+  errorText?: string
+} {
+  const oks = results.filter((r) => r.ok)
+  const fails = results.filter((r) => !r.ok)
+  const okPart = (r: SyncNetworkResult) => {
+    const bits: string[] = []
+    if (r.followers !== undefined) bits.push(`${r.followers.toLocaleString('pt-BR')} seguidores`)
+    if (r.reach !== undefined) bits.push(`alcance ${r.reach.toLocaleString('pt-BR')}`)
+    return `${NETWORK_LABELS[r.network]}: ${bits.join(' · ') || 'sem número novo'}${
+      r.warning ? ` (${r.warning})` : ''
+    }`
+  }
+  const failPart = (r: SyncNetworkResult) => `${NETWORK_LABELS[r.network]}: ${r.error ?? 'falhou'}`
+  return {
+    okText: oks.length > 0 ? oks.map(okPart).join(' — ') : undefined,
+    errorText: fails.length > 0 ? fails.map(failPart).join(' — ') : undefined,
+  }
 }

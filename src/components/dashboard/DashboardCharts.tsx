@@ -1,5 +1,5 @@
-// Gráficos do Dashboard: evolução de métricas manuais das redes (linhas por
-// rede) e série diária de usuários/sessões do Google Analytics (14 dias).
+// Gráficos do Dashboard: evolução de métricas REAIS das redes (linhas por rede,
+// só redes com estado 'data'/'manual') e série diária do Google Analytics (14 dias).
 import type React from 'react'
 import {
   ResponsiveContainer,
@@ -112,11 +112,13 @@ export function DashboardCharts({
         footer={
           hasNetworkData ? (
             <p className="text-[11px] text-slate-500 mt-2">
-              Últimos lançamentos manuais de métricas (um ponto por dia com registro).
+              Somente dados reais: sincronizados via API ou lançados manualmente (um ponto por dia
+              com registro). Redes sem dados reais não aparecem.
             </p>
           ) : (
             <p className="text-[11px] text-amber-400/80 mt-2">
-              Nenhuma métrica manual lançada ainda — lance em Relatórios para ver a evolução.
+              Nenhuma métrica real ainda — conecte a rede em Relatórios e use "Sincronizar agora",
+              ou lance manualmente.
             </p>
           )
         }
@@ -148,8 +150,9 @@ export function DashboardCharts({
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="h-64 flex items-center justify-center text-sm text-slate-500">
-            Sem dados de métricas manuais.
+          <div className="h-64 flex items-center justify-center text-sm text-slate-500 px-4 text-center">
+            Nenhuma métrica real ainda — conecte a rede em Relatórios e use "Sincronizar agora", ou
+            lance manualmente.
           </div>
         )}
       </ChartCard>

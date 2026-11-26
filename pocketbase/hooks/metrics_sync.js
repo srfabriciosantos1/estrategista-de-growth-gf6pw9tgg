@@ -2,7 +2,7 @@
 
 // Sincronização de MÉTRICAS REAIS das redes conectadas por usuário.
 //
-// - Cron horário ('17 * * * *') percorre os usuários e, para cada um, lê as
+// - Cron a cada 6 horas ('17 */6 * * *') percorre os usuários e, para cada um, lê as
 //   métricas das redes que ELE conectou (app connectors — nunca a conta do
 //   dono do projeto): Instagram (INSTAGRAM_GET_USER_INFO + INSTAGRAM_GET_USER_
 //   INSIGHTS) e Facebook (FACEBOOK_LIST_MANAGED_PAGES + FACEBOOK_GET_PAGE_
@@ -17,8 +17,8 @@
 // IMPORTANTE (plataforma): callbacks de cron/roda rodam em pool separado —
 // TODA a lógica vive dentro do próprio callback, duplicada entre cron e rota.
 
-// ============================ CRON HORÁRIO ============================
-cronAdd('metrics_sync', '17 * * * *', () => {
+// ============================ CRON A CADA 6 HORAS ============================
+cronAdd('metrics_sync', '17 */6 * * *', () => {
   const app = $app
 
   const num = (v) => {

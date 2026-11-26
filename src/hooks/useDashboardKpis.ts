@@ -18,11 +18,15 @@ import {
   listGaProperties,
   type GaDailyPoint,
 } from '@/services/googleAnalytics'
-import type { ConnectorStatus } from '@/lib/skipConnectors'
+import { listConnectors, type ConnectorStatus } from '@/lib/skipConnectors'
+import { classifyNetwork, type NetworkMetricState } from '@/services/metricsSync'
 
 export interface AudienceByNetwork {
   network: SocialNetwork
-  followers: number
+  /** Estado real da rede — nunca há número inventado. */
+  state: NetworkMetricState
+  /** Último valor sincronizado (undefined quando não há dado real). */
+  followers?: number
   lastDate: string | null
 }
 
@@ -41,7 +45,13 @@ export interface DashboardKpis {
     published: number
     networkResults: Partial<Record<SocialNetwork, number>>
   }
-  audience: { total: number; byNetwork: AudienceByNetwork[] }
+  audience: {
+    /** Soma só das redes COM número real sincronizado. */
+    total: number
+    /** Redes com número real (para "N redes com dados sincronizados"). */
+    withData: number
+    byNetwork: AudienceByNetwork[]
+  }
 }
 
 export interface DashboardData {
@@ -75,17 +85,22 @@ export function useDashboardKpis(intervalMs = 45000): DashboardData {
     if (!silent) setRefreshing(true)
     try {
       // PocketBase: cada request leva o token do usuário logado (multiusuário).
-      const [metricsList, notificationsList, strategiesList, publicationsList] = await Promise.all([
-        pb.collection('metrics').getFullList<MetricRecord>({ sort: '-created' }),
-        pb.collection('notifications').getFullList<NotificationRecord>({
-          sort: '-created',
-        }),
-        pb.collection('strategies').getFullList<StrategyRecord>(),
-        pb.collection('publications').getFullList<PublicationRecord>({
-          sort: 'scheduled_date',
-        }),
-      ])
+      const [metricsList, notificationsList, strategiesList, publicationsList, connectors] =
+        await Promise.all([
+          pb.collection('metrics').getFullList<MetricRecord>({ sort: '-created' }),
+          pb.collection('notifications').getFullList<NotificationRecord>({
+            sort: '-created',
+          }),
+          pb.collection('strategies').getFullList<StrategyRecord>(),
+          pb.collection('publications').getFullList<PublicationRecord>({
+            sort: 'scheduled_date',
+          }),
+          listConnectors().catch(() => []),
+        ])
       if (!mounted.current) return
+
+      const connectedToolkits: Record<string, boolean> = {}
+      for (const c of connectors) connectedToolkits[c.toolkit] = c.status === 'connected'
 
       // Google Analytics: apenas se o toolkit estiver conectado para este usuário.
       const ga: DashboardKpis['ga'] = {
@@ -121,14 +136,18 @@ export function useDashboardKpis(intervalMs = 45000): DashboardData {
       }
       if (!mounted.current) return
 
-      // Audiência consolidada: ÚLTIMO registro de métricas de cada rede.
-      const lastByNetwork = new Map<SocialNetwork, MetricRecord>()
-      for (const m of metricsList) {
-        if (!lastByNetwork.has(m.network)) lastByNetwork.set(m.network, m)
-      }
+      // Audiência por rede com ESTADO REAL (nunca número inventado): o
+      // classificador olha as conexões do usuário e o último registro de
+      // métricas de cada rede.
       const byNetwork: AudienceByNetwork[] = NETWORKS.map((network) => {
-        const last = lastByNetwork.get(network)
-        return { network, followers: last?.followers ?? 0, lastDate: last?.created ?? null }
+        const state = classifyNetwork(network, connectedToolkits, metricsList)
+        const last = metricsList.find((m) => m.network === network)
+        return {
+          network,
+          state,
+          followers: state === 'data' ? last?.followers : undefined,
+          lastDate: last?.created ?? null,
+        }
       })
 
       // Resultados por rede da publicação automática (publish_results).
@@ -166,7 +185,8 @@ export function useDashboardKpis(intervalMs = 45000): DashboardData {
           networkResults,
         },
         audience: {
-          total: byNetwork.reduce((acc, a) => acc + a.followers, 0),
+          total: byNetwork.reduce((acc, a) => acc + (a.followers ?? 0), 0),
+          withData: byNetwork.filter((a) => a.state === 'data').length,
           byNetwork,
         },
       })

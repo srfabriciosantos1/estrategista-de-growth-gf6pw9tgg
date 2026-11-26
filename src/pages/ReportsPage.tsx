@@ -51,9 +51,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { toast } from 'sonner'
+import { useToast } from '@/hooks/use-toast'
+import { RefreshCw, Loader2 } from 'lucide-react'
+import { syncMetricsNow, summarizeSyncResults } from '@/services/metricsSync'
 
 export default function ReportsPage() {
+  const { toast } = useToast()
   const [metrics, setMetrics] = useState<MetricRecord[]>([])
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [strategies, setStrategies] = useState<StrategyRecord[]>([])
@@ -75,6 +78,7 @@ export default function ReportsPage() {
     facebook: null,
     linkedin: null,
   })
+  const [syncing, setSyncing] = useState(false)
   const setConnectorState = (toolkit: string, status: ConnectorStatus) =>
     setConnectorStates((prev) => ({ ...prev, [toolkit]: status }))
 
@@ -91,7 +95,34 @@ export default function ReportsPage() {
       setStrategies(s)
       setProfiles(p)
     } catch {
-      toast.error('Erro ao carregar relatórios.')
+      toast({ variant: 'destructive', title: 'Erro ao carregar relatórios.' })
+    }
+  }
+
+  const handleSyncNow = async () => {
+    if (syncing) return
+    setSyncing(true)
+    try {
+      const response = await syncMetricsNow()
+      const { okText, errorText } = summarizeSyncResults(response.results)
+      if (okText) toast({ title: 'Sincronização concluída', description: okText })
+      if (errorText)
+        toast({ variant: 'destructive', title: 'Falha em algumas redes', description: errorText })
+      if (!okText && !errorText) {
+        toast({
+          title: 'Nada para sincronizar',
+          description: 'Nenhuma rede com API está conectada.',
+        })
+      }
+      await loadAll()
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Falha ao sincronizar',
+        description: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      })
+    } finally {
+      setSyncing(false)
     }
   }
 
@@ -111,22 +142,32 @@ export default function ReportsPage() {
         engagement: Number(metricEngagement) || 0,
         notes: metricNotes,
       })
-      toast.success('Métricas registradas com sucesso!')
+      toast({ title: 'Métricas registradas com sucesso!' })
       setMetricModalOpen(false)
       loadAll()
     } catch {
-      toast.error('Erro ao salvar métricas.')
+      toast({ variant: 'destructive', title: 'Erro ao salvar métricas.' })
     } finally {
       setIsSavingMetric(false)
     }
   }
 
-  // Aggregated totals
-  const totalFollowers = metrics.reduce((acc, curr) => acc + (curr.followers || 0), 0)
-  const totalReach = metrics.reduce((acc, curr) => acc + (curr.reach || 0), 0)
+  // Aggregated totals — SOMA APENAS o registro mais recente de cada rede (o
+  // histórico mantém um ponto por dia por rede; somar tudo dobraria contagem).
+  const latestByNetwork = new Map<string, MetricRecord>()
+  for (const m of metrics) {
+    const prev = latestByNetwork.get(m.network)
+    if (!prev || m.created > prev.created) latestByNetwork.set(m.network, m)
+  }
+  const latestRecords = Array.from(latestByNetwork.values())
+  const totalFollowers = latestRecords.reduce((acc, curr) => acc + (curr.followers || 0), 0)
+  const totalReach = latestRecords.reduce((acc, curr) => acc + (curr.reach || 0), 0)
   const avgEngagement =
-    metrics.length > 0
-      ? (metrics.reduce((acc, curr) => acc + (curr.engagement || 0), 0) / metrics.length).toFixed(1)
+    latestRecords.length > 0
+      ? (
+          latestRecords.reduce((acc, curr) => acc + (curr.engagement || 0), 0) /
+          latestRecords.length
+        ).toFixed(1)
       : '0'
 
   const renderNetworkIcon = (net: string, size = 'w-4 h-4') => {
@@ -152,6 +193,19 @@ export default function ReportsPage() {
 
         <div className="flex items-center gap-2">
           <Button
+            onClick={handleSyncNow}
+            disabled={syncing}
+            variant="outline"
+            className="border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200 text-xs font-bold disabled:opacity-60"
+          >
+            {syncing ? (
+              <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+            ) : (
+              <RefreshCw className="w-4 h-4 mr-1.5" />
+            )}
+            {syncing ? 'Sincronizando…' : 'Sincronizar agora'}
+          </Button>
+          <Button
             onClick={() => setMetricModalOpen(true)}
             className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-[0_0_15px_rgba(6,182,212,0.3)]"
           >
@@ -172,10 +226,12 @@ export default function ReportsPage() {
               </span>
               <span className="text-xs font-semibold text-emerald-400 flex items-center">
                 <TrendingUp className="w-3.5 h-3.5 mr-0.5" />
-                +14.2%
+                Acumulado
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">Soma de Instagram, LinkedIn e Facebook</p>
+            <p className="text-[11px] text-slate-500">
+              Soma do último registro de cada rede conectada ou manual
+            </p>
           </CardContent>
         </Card>
 
@@ -191,7 +247,7 @@ export default function ReportsPage() {
                 Orgânico
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">Impressões em posts de autoridade</p>
+            <p className="text-[11px] text-slate-500">Último registro de alcance sincronizado</p>
           </CardContent>
         </Card>
 
@@ -228,9 +284,9 @@ export default function ReportsPage() {
           <span className="text-xs text-slate-500">Instagram • LinkedIn • Facebook</span>
         </div>
         <p className="text-xs text-slate-400 leading-relaxed max-w-3xl">
-          Conecte suas contas para que as publicações agendadas sejam publicadas automaticamente na
-          data e hora marcadas. A publicação usa a SUA conta conectada: nada é postado por contas de
-          terceiros, e você pode desconectar quando quiser.
+          Conecte suas contas para publicar automaticamente e sincronizar métricas reais
+          (seguidores, alcance) das suas redes. A integração usa a SUA conta conectada: nada é
+          postado por contas de terceiros, e você pode desconectar quando quiser.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -326,6 +382,11 @@ export default function ReportsPage() {
                         <div>
                           <p className="text-xs font-bold text-white capitalize">{m.network}</p>
                           <span className="text-[11px] text-slate-400">{m.period}</span>
+                          {(m.notes || '').includes('Automático') && (
+                            <span className="ml-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-px text-[10px] font-semibold text-emerald-400">
+                              automático
+                            </span>
+                          )}
                         </div>
                       </div>
 

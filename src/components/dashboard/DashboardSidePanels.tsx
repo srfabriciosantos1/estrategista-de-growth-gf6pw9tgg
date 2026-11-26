@@ -11,11 +11,15 @@ import {
   AlertTriangle,
   WifiOff,
   Hourglass,
+  Users,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { StatusPill } from '@/components/StatusPill'
 import { cn } from '@/lib/utils'
-import { NETWORKS, NETWORK_LABELS, MANUAL_NETWORKS } from '@/lib/networks'
+import { NETWORKS, NETWORK_LABELS, MANUAL_NETWORKS, NETWORK_STYLES } from '@/lib/networks'
+import { Link } from 'react-router-dom'
+import { PlugZap } from 'lucide-react'
+import type { AudienceByNetwork } from '@/hooks/useDashboardKpis'
 import { NETWORK_ICONS } from '@/lib/networkIcons'
 import type { DashboardData } from '@/hooks/useDashboardKpis'
 import type { PublicationRecord } from '@/types/growth'
@@ -154,6 +158,56 @@ export function UpcomingPublications({ publications }: { publications: Publicati
   )
 }
 
+/**
+ * Audiência por rede com ESTADO REAL: número sincronizado só quando existe
+ * ('data'/'manual'); conectada sem dados ou não conectada mostra aviso, nunca
+ * um número inventado.
+ */
+export function NetworkAudiencePanel({ audience }: { audience: AudienceByNetwork[] }) {
+  return (
+    <SideCard title="Audiência por rede" icon={<Users className="w-4 h-4 text-emerald-400" />}>
+      <ul className="space-y-2">
+        {audience.map((a) => {
+          const Icon = NETWORK_ICONS[a.network]
+          const hasNumber =
+            (a.state === 'data' || a.state === 'manual') && a.followers !== undefined
+          return (
+            <li
+              key={a.network}
+              className="rounded-lg border border-slate-800 bg-slate-950/50 p-2.5 flex items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-center gap-2 text-xs text-slate-200">
+                {Icon && <Icon className={`w-3.5 h-3.5 ${NETWORK_STYLES[a.network].icon}`} />}
+                {NETWORK_LABELS[a.network]}
+              </span>
+              {hasNumber ? (
+                <span className="inline-flex items-baseline gap-2">
+                  <span className="text-sm font-extrabold text-white tabular-nums">
+                    {(a.followers ?? 0).toLocaleString('pt-BR')}
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    {a.state === 'manual' ? 'manual' : 'sincronizado'}
+                  </span>
+                </span>
+              ) : (
+                <Link
+                  to="/relatorios"
+                  className="inline-flex items-center gap-1 text-[10px] text-amber-400/90 hover:text-amber-300"
+                >
+                  <PlugZap className="w-3 h-3" />
+                  {a.state === 'not_connected'
+                    ? 'Rede não conectada — conecte em Relatórios'
+                    : 'conectada — sincronize para trazer os dados'}
+                </Link>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </SideCard>
+  )
+}
+
 /** Últimos avisos: prioriza não lidos, mostra no máximo 5. */
 export function UnreadNotifications({
   notifications,
@@ -221,9 +275,14 @@ export function DashboardAlerts({ data }: { data: DashboardData }) {
     })
   }
 
-  // 2) Rede sem métrica lançada há mais de 30 dias (ou nunca).
+  // 2) Rede sem métrica lançada há mais de 30 dias (ou nunca) — apenas em redes
+  //    com dados reais (state 'data' ou 'manual'); redes não conectadas geram o
+  //    aviso "rede não conectada" da seção de estados, não este.
   const now = Date.now()
+  const statesByNetwork = data.kpis?.audience.byNetwork ?? []
   for (const net of NETWORKS) {
+    const state = statesByNetwork.find((a) => a.network === net)?.state
+    if (state === 'not_connected') continue
     const last = metrics
       .filter((m) => m.network === net)
       .sort((a, b) => (a.created < b.created ? 1 : -1))[0]
@@ -233,7 +292,10 @@ export function DashboardAlerts({ data }: { data: DashboardData }) {
         id: `stale-metrics-${net}`,
         severity: 'info',
         title: `${NETWORK_LABELS[net]} sem métricas ${days === null ? 'lançadas' : `há ${days} dias`}`,
-        message: 'Lance as métricas da rede em Relatórios para acompanhar a evolução.',
+        message:
+          state === 'connected_no_data'
+            ? 'Rede conectada — use "Sincronizar agora" para trazer os dados.'
+            : 'Lance as métricas da rede em Relatórios para acompanhar a evolução.',
         icon: <WifiOff className="w-4 h-4 text-slate-400" />,
       })
     }

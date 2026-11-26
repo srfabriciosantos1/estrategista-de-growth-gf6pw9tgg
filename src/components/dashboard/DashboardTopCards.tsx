@@ -1,5 +1,6 @@
 // Cards de topo do Dashboard com auto-refresh: GA em tempo real, estratégias,
 // publicações e audiência consolidada — padrão visual tech noturno do app.
+// Audiência usa estados REAIS por rede (classifyNetwork) — nunca número inventado.
 import type React from 'react'
 import { Activity, Layers, Send, Users, RefreshCw, Loader2, Plug } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -171,19 +172,23 @@ export function DashboardTopCards({ data, onConnectGa }: TopCardsProps) {
           label="Audiência consolidada"
           value={fmt(kpis.audience.total)}
           sub={
-            kpis.audience.byNetwork.some((a) => a.followers > 0)
-              ? kpis.audience.byNetwork
-                  .filter((a) => a.followers > 0)
+            kpis.audience.withData > 0 ? (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {kpis.audience.byNetwork
+                  .filter((a) => a.state === 'data' && a.followers !== undefined)
                   .map((a) => {
                     const Icon = NETWORK_ICONS[a.network]
                     return (
                       <span key={a.network} className="inline-flex items-center gap-0.5">
                         {Icon && <Icon className={`w-3 h-3 ${NETWORK_STYLES[a.network].icon}`} />}
-                        {fmt(a.followers)}
+                        {fmt(a.followers ?? 0)}
                       </span>
                     )
-                  })
-              : 'lance métricas para consolidar'
+                  })}
+              </span>
+            ) : (
+              'sincronize uma rede para consolidar'
+            )
           }
         />
       </div>
