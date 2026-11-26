@@ -55,7 +55,6 @@ import { useToast } from '@/hooks/use-toast'
 import { RefreshCw, Loader2 } from 'lucide-react'
 import { syncMetricsNow, summarizeSyncResults } from '@/services/metricsSync'
 import { useRealtime } from '@/hooks/use-realtime'
-import { MetricRecord as MetricModel } from '@/types/growth'
 
 export default function ReportsPage() {
   const { toast } = useToast()
@@ -134,10 +133,10 @@ export default function ReportsPage() {
 
   // Atualização AUTOMÁTICA: quando o cron de métricas (a cada hora) gravar um
   // novo registro, a página reflete na hora — sem clicar em "Sincronizar agora".
-  useRealtime<MetricModel>('metrics', () => {
+  useRealtime('metrics', () => {
     loadAll()
   })
-  useRealtime<NotificationRecord>('notifications', () => {
+  useRealtime('notifications', () => {
     loadAll()
   })
 

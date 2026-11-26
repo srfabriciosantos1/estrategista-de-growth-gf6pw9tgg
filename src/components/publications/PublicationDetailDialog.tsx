@@ -3,7 +3,7 @@
 // hora, resultado por rede (publish_results) e notificações relacionadas.
 // Só leitura — a publicação original nunca é alterada aqui.
 import { useEffect, useState } from 'react'
-import { CalendarClock, Copy, Download, ListChecks, X } from 'lucide-react'
+import { CalendarClock, Copy, Download, FlaskConical, ListChecks, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -105,6 +105,19 @@ export function PublicationDetailDialog({
           {/* Status + datas */}
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill status={pub.status} size="md" />
+            {pub.test === true && (
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[10px] font-bold uppercase tracking-wide"
+                title={
+                  pub.test_verified
+                    ? 'Publicação de teste automático — fluxo verificado com sucesso.'
+                    : 'Publicação de teste automático do fluxo de publicação — não é um post real.'
+                }
+              >
+                <FlaskConical className="w-3 h-3" aria-hidden="true" />
+                {pub.test_verified ? 'Teste verificado' : 'Teste'}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
               <CalendarClock className="w-3.5 h-3.5 text-cyan-400" />
               Agendada para {formatFullDate(pub.scheduled_date)}

@@ -95,6 +95,10 @@ export interface PublicationRecord {
   media?: string[]
   notified?: boolean
   publish_results?: Partial<Record<SocialNetwork, PublishNetworkResult>> | null
+  /** Publicação criada pelo self-test automático (diário) — não é um post real. */
+  test?: boolean
+  /** Quando o self-test confirmou o resultado da publicação de teste. */
+  test_verified?: boolean
   created: string
   updated: string
 }

@@ -35,6 +35,7 @@ import {
   Share2,
   Hand,
   Copy,
+  FlaskConical,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -419,6 +420,8 @@ export default function SchedulePage() {
             const media = pub.media || []
             const hasVideoMedia = media.some((f) => /\.mp4$/i.test(f))
             const hasManualNet = pub.networks.some((n) => MANUAL_LIST.includes(n))
+            // Publicação de teste automático: nunca deve se confundir com post real.
+            const isTest = pub.test === true
 
             return (
               <Card
@@ -476,6 +479,19 @@ export default function SchedulePage() {
                             <span key={net}>{renderNetworkIcon(net)}</span>
                           ))}
                         </div>
+                        {isTest && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[10px] font-bold uppercase tracking-wide"
+                            title={
+                              pub.test_verified
+                                ? 'Publicação de teste automático — fluxo verificado com sucesso.'
+                                : 'Publicação de teste automático do fluxo de publicação — não é um post real.'
+                            }
+                          >
+                            <FlaskConical className="w-3 h-3" aria-hidden="true" />
+                            {pub.test_verified ? 'Teste verificado' : 'Teste'}
+                          </span>
+                        )}
                       </div>
 
                       <p className="text-xs sm:text-sm text-slate-200 line-clamp-2 leading-relaxed">
