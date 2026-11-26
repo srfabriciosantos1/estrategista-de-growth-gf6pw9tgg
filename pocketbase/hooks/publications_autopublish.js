@@ -4,6 +4,12 @@
 // (Instagram, Facebook, LinkedIn), usando app connectors — a conta que CADA
 // usuário conectou dentro do app, nunca o dono do projeto.
 //
+// TAREFA: o hook atual não está sendo chamado pelo cron (nenhum log desde
+// 01:12, publicações continuam 'agendada' sem publicar). Reescrito para uma
+// versão autocontida, sem dependência de helpers de fora do callback, para
+// eliminar qualquer referência a 'app' naked dentro do callback (a v0.0.21
+// quebrou com "app is not defined" e o cron passou a falhar silenciosamente).
+//
 // Como funciona:
 // - Cron a cada 2 minutos busca publications com status 'agendada' cujo
 //   scheduled_date já venceu e publica em cada rede escolhida.
@@ -142,7 +148,8 @@ cronAdd('autopublish_publications', '*/2 * * * *', () => {
   // ($connectors.list não está disponível nesta plataforma). A fonte da verdade
   // é o próprio $connectors.execute: runConnector normaliza o erro de rede
   // não conectada em 'REDE_NAO_CONECTADA' e o fluxo trata abaixo.
-  const isToolkitConnected = () => true
+  // (isToolkitConnected foi removido: era um stub sempre-true que ninguém
+  // consultava — mantê-lo confundia a leitura de quem depura o cron.)
 
   // Perfil do usuário na rede: cria/atualiza social_profiles com o id externo
   // resolvido na conexão (ig_user_id, page_id, author URN).

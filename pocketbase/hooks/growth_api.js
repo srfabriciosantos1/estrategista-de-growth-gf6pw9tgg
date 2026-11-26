@@ -129,7 +129,13 @@ routerAdd(
   $apis.requireAuth(),
 )
 
-// 4. Check scheduled publications and promote to "pronta" + generate notification
+// 4. Fallback do botão "Sincronizar Status" da Agenda: NÃO decide status por
+// conta própria — o cron autopublish_publications (cada 2 min) é quem tenta
+// publicar e define 'publicada'/'parcial'/'pronta' com resultado por rede.
+// AQUI apenas promove para 'pronta' (com publish_results e notificação) os
+// posts vencidos há MAIS DE 5 MINUTOS que o cron não conseguiu processar
+// (cron fora do ar), para que nada fique eternamente 'agendada'. Posts
+// vencidos há menos de 5 min são deixados para o cron rodar.
 routerAdd(
   'POST',
   '/backend/v1/publications/sync-status',
@@ -138,29 +144,68 @@ routerAdd(
       const userId = e.auth?.id
       if (!userId) return e.json(401, { error: 'Autenticação necessária' })
 
-      const nowIso = new Date().toISOString()
+      const deadline = new Date(Date.now() - 5 * 60 * 1000).toISOString()
 
-      // Find scheduled publications whose scheduled_date <= now
-      const filter = `user_id = "${userId}" && status = "agendada" && scheduled_date <= "${nowIso}"`
-      const pendingPubs = e.app.findRecordsByFilter('publications', filter, 'scheduled_date', 50, 0)
+      // Posts vencidos há >5 min que continuam 'agendada': o cron deveria já
+      // tê-los processado (ele roda a cada 2 min). Algo o impediu.
+      const filter = `user_id = "${userId}" && status = "agendada" && scheduled_date <= "${deadline}"`
+      const stuckPubs = e.app.findRecordsByFilter('publications', filter, 'scheduled_date', 50, 0)
 
-      const notificationsCol = e.app.findCollectionByNameOrId('notifications')
       let updatedCount = 0
 
-      for (const pub of pendingPubs) {
+      for (const pub of stuckPubs) {
+        const networkNames = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn' }
+
+        // networks é multi-select (array); tolera string/JSON legado.
+        let networks = pub.get('networks')
+        if (typeof networks === 'string') {
+          try {
+            const parsed = JSON.parse(networks)
+            networks = Array.isArray(parsed) ? parsed : networks ? [networks] : []
+          } catch (_) {
+            networks = networks ? [networks] : []
+          }
+        }
+        if (!Array.isArray(networks)) networks = []
+        networks = networks.filter((n) => n && typeof n === 'string')
+
+        // Resultado por rede honesto: cada rede automática recebe o estado
+        // "não publicou automaticamente (cron indisponível)"; redes manuais
+        // (TikTok/YouTube/X) são publicação manual por natureza.
+        const MANUAL = { tiktok: 'TikTok', youtube: 'YouTube', x: 'X' }
+        const results = {}
+        for (const n of networks) {
+          results[n] = MANUAL[n]
+            ? {
+                status: 'falha',
+                error: 'Publicação manual: publique na rede no horário escolhido.',
+              }
+            : {
+                status: 'falha',
+                error:
+                  'O agendador automático não conseguiu processar este post a tempo. Publique manualmente ou agende novamente.',
+              }
+        }
+
         pub.set('status', 'pronta')
+        pub.set('publish_results', JSON.stringify(results))
         pub.set('notified', true)
         e.app.save(pub)
         updatedCount++
 
         // Create notification
+        const notificationsCol = e.app.findCollectionByNameOrId('notifications')
         const notif = new Record(notificationsCol)
         notif.set('user_id', userId)
         notif.set('title', 'Publicação pronta para publicar')
         const snippet = pub.getString('caption').slice(0, 60)
+        const alvo = networks.length
+          ? ' Redes: ' + networks.map((n) => networkNames[n] || n).join(', ') + '.'
+          : ''
         notif.set(
           'message',
-          `O horário agendado para o post "${snippet}..." chegou. Status atualizado para 'pronta para publicar'!`,
+          `O horário agendado para o post "${snippet}..." passou e ele não foi publicado automaticamente. Status atualizado para 'pronta para publicar' — publique manualmente ou agende novamente.` +
+            alvo,
         )
         notif.set('type', 'publication')
         notif.set('read', false)

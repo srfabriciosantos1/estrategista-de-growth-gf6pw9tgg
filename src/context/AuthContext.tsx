@@ -40,13 +40,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Periodic background sync for scheduled publications when logged in
+  // Fallback de segurança (a cada 5 min): promove para 'pronta' somente posts
+  // vencidos há mais de 5 minutos que o cron autopublish (cada 2 min) não
+  // conseguiu processar. Nunca antecipa um post vencido há pouco tempo —
+  // esse é trabalho do cron, que publica de verdade nas redes conectadas.
   useEffect(() => {
     if (!token) return
     syncPendingPublications().catch(() => {})
-    const interval = setInterval(() => {
-      syncPendingPublications().catch(() => {})
-    }, 15000)
+    const interval = setInterval(
+      () => {
+        syncPendingPublications().catch(() => {})
+      },
+      5 * 60 * 1000,
+    )
     return () => clearInterval(interval)
   }, [token])
 
