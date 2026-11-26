@@ -55,35 +55,75 @@ export async function deletePostIdea(id: string): Promise<boolean> {
 export interface GenerateIdeasResult {
   month: string
   created: number
-  attempts: number
-  total_after: number | null
+  batches: number
+  total_after: number
+  done: boolean
   warning?: string
-  error?: string
-  sample_titles?: string[]
 }
 
+export interface GenerateProgress {
+  created: number
+  target: number
+}
+
+const MIN_IDEAS = 30
+const MAX_BATCHES = 6
+
 /**
- * Chama o backend (hook pb_hooks) que conversa com o agente nativo
- * 'estrategista-growth' e persiste 30+ ideias do mês na coleção post_ideas.
+ * Cumpra a "regra dos 30" repetindo chamadas ao backend (hook pb_hooks), que
+ * conversa com o agente nativo 'estrategista-growth'. Cada chamada gera um
+ * lote pequeno (o deadline de ~30s do request não comporta 30 ideias de uma
+ * vez); o loop repete até atingir 30 ideias ativas no mês ou esgotar as
+ * tentativas. Ideias já existentes nunca são duplicadas (dedupe por título
+ * no backend) e regenerar não apaga as aprovadas/agendadas.
  */
-export async function generatePostIdeas(referenceMonth: string): Promise<GenerateIdeasResult> {
+export async function generatePostIdeas(
+  referenceMonth: string,
+  onProgress?: (p: GenerateProgress) => void,
+): Promise<GenerateIdeasResult> {
   const token = pb.authStore.token
   if (!token) throw new Error('Usuário não autenticado')
 
-  const res = await fetch(`${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/post-ideas/generate`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: token,
-    },
-    body: JSON.stringify({ reference_month: referenceMonth }),
-  })
+  let totalCreated = 0
+  let totalAfter = 0
+  let done = false
+  let warning = ''
+  let batchesUsed = 0
 
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    throw new Error(data?.error || 'Falha ao gerar ideias com a IA.')
+  for (let batch = 1; batch <= MAX_BATCHES; batch++) {
+    batchesUsed = batch
+    const res = await fetch(
+      `${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/post-ideas/generate`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: token,
+        },
+        body: JSON.stringify({ reference_month: referenceMonth }),
+      },
+    )
+
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data?.error || 'Falha ao gerar ideias com a IA.')
+    }
+    totalCreated += data.created ?? 0
+    totalAfter = data.total_after ?? 0
+    done = Boolean(data.done)
+    warning = data.warning || ''
+    onProgress?.({ created: totalAfter, target: MIN_IDEAS })
+    if (done) break
   }
-  return data as GenerateIdeasResult
+
+  return {
+    month: referenceMonth,
+    created: totalCreated,
+    batches: batchesUsed,
+    total_after: totalAfter,
+    done,
+    warning,
+  }
 }
 
 /**

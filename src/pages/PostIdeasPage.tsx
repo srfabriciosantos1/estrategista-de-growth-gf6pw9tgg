@@ -73,6 +73,7 @@ export default function PostIdeasPage() {
   const [pillarFilter, setPillarFilter] = useState<PillarFilter>('todos')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos')
   const [networkFilter, setNetworkFilter] = useState<NetworkFilter>('todas')
+  const [progress, setProgress] = useState(0)
 
   const refresh = useCallback(async (targetMonth: string) => {
     setLoading(true)
@@ -106,8 +107,9 @@ export default function PostIdeasPage() {
 
   const generate = async () => {
     setGenerating(true)
+    setProgress(0)
     try {
-      const result = await generatePostIdeas(month)
+      const result = await generatePostIdeas(month, ({ created }) => setProgress(created))
       if (result.warning) {
         toast.warning(result.warning)
       } else if (result.created > 0) {
@@ -122,6 +124,7 @@ export default function PostIdeasPage() {
       toast.error(err instanceof Error ? err.message : 'Falha ao gerar ideias com a IA.')
     } finally {
       setGenerating(false)
+      setProgress(0)
     }
   }
 
@@ -130,7 +133,8 @@ export default function PostIdeasPage() {
     return ideas.filter((idea) => {
       if (pillarFilter !== 'todos' && idea.content_pillar !== pillarFilter) return false
       if (statusFilter !== 'todos' && idea.status !== statusFilter) return false
-      if (networkFilter !== 'todas' && !idea.networks.includes(networkFilter)) return false
+      if (networkFilter !== 'todas' && !(idea.networks as string[]).includes(networkFilter))
+        return false
       if (q) {
         const haystack =
           `${idea.title} ${idea.hook} ${idea.caption} ${idea.cta} ${idea.product}`.toLowerCase()
@@ -181,7 +185,7 @@ export default function PostIdeasPage() {
             {generating ? (
               <>
                 <RefreshCw className="mr-1.5 h-4 w-4 animate-spin" />
-                Gerando... (pode levar ~1 min)
+                Gerando... {progress > 0 ? `(${progress}/30)` : '(pode levar ~2 min)'}
               </>
             ) : (
               <>
@@ -241,8 +245,8 @@ export default function PostIdeasPage() {
             <SelectContent className="bg-slate-950 border-slate-800">
               <SelectItem value="todas">Todas as redes</SelectItem>
               {NETWORKS.map((net) => (
-                <SelectItem key={net.id} value={net.id}>
-                  {NETWORK_LABELS[net.id]}
+                <SelectItem key={net} value={net}>
+                  {NETWORK_LABELS[net]}
                 </SelectItem>
               ))}
             </SelectContent>
