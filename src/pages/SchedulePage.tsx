@@ -51,6 +51,16 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -308,14 +318,23 @@ export default function SchedulePage() {
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Deseja excluir esta publicação da agenda?')) return
+  // Exclusão: confirmada em um AlertDialog (window.confirm é bloqueado em
+  // previews em iframe e retornava false em silêncio — o botão "não fazia nada").
+  const [deleteTarget, setDeleteTarget] = useState<PublicationRecord | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    setIsDeleting(true)
     try {
-      await deletePublication(id)
-      toast.success('Publicação removida.')
+      await deletePublication(deleteTarget.id)
+      toast.success('Publicação removida da agenda.')
+      setDeleteTarget(null)
       loadData()
     } catch {
       toast.error('Erro ao excluir publicação.')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -570,8 +589,9 @@ export default function SchedulePage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => handleDelete(pub.id)}
+                      onClick={() => setDeleteTarget(pub)}
                       className="text-slate-500 hover:text-rose-400"
+                      aria-label={`Excluir publicação de ${pubDate.toLocaleDateString('pt-BR')}`}
                       title="Excluir"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -750,6 +770,47 @@ export default function SchedulePage() {
         onOpenChange={setDetailOpen}
         onRepublish={handleRepublish}
       />
+
+      {/* Confirmação de exclusão: foca o Cancelar, ignora clique fora. */}
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent className="bg-slate-950 border-slate-800 text-slate-100">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white">Excluir publicação?</AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-400">
+              A publicação
+              {deleteTarget
+                ? ` de ${new Date(deleteTarget.scheduled_date).toLocaleDateString('pt-BR')} às ${new Date(
+                    deleteTarget.scheduled_date,
+                  ).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                : ''}{' '}
+              será removida da agenda permanentemente. Essa ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={isDeleting}
+              className="bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeleting}
+              onClick={(e) => {
+                e.preventDefault() // mantém o diálogo aberto até a exclusão terminar
+                handleDelete()
+              }}
+              className="bg-rose-600 text-white hover:bg-rose-500"
+            >
+              {isDeleting ? 'Excluindo...' : 'Excluir'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
